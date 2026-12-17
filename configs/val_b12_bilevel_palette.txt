@@ -1,0 +1,25 @@
+# 24 b12 wells (12 palette 'P', 12 bilevel '1'), not in the 60-well val sample. Extra validation for the test-set scan mix.
+f7b7a1c6
+f77f6fa6
+fd79d679
+f8987ec5
+fc6b883e
+f27898ec
+f878882d
+ff8cf893
+fa9f6fd6
+f7466361
+f709e407
+fb4dcedd
+f0cabf86
+fb5d9590
+f7db99f8
+f90b24d9
+f2b36553
+f5336e9a
+fc81076d
+f7d05600
+fa734c19
+faca7584
+f8f70057
+f04c9484

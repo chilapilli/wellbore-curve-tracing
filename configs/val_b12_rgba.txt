@@ -1,0 +1,25 @@
+# 23 b12 RGBA wells not in the 60-well val sample or val_b12_bilevel_palette.txt. With the 7 RGBA wells
+# of the 60, all 30 RGBA wells of b12: enough to judge whether cleaning RGBA scans pays (docs/stages/1-cleaning.md).
+f0658fff
+f0c3fadf
+f0ea226b
+f0ff31f5
+f29e0022
+f30b8f28
+f321a0ff
+f43ed200
+f51699d4
+f5ca812f
+f6166cb9
+f61d1c4d
+f7099c96
+f71e2ccf
+f7a93215
+f82f37e6
+f8fc1732
+fa87ecac
+fb4a3bd6
+fb74a968
+fc42bc73
+ff2f2f74
+ff9fb5fb

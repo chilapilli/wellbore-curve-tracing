@@ -1,0 +1,37 @@
+{
+ "decoder": "r18_v2 + stage 4 defaults (= outputs/analysis/s4_repro_84, 0.7163 on 84 b12 wells)",
+ "checkpoint": {
+  "path": "checkpoints/unet3_r18_v2.pt",
+  "sha256": "097d7deeb80a456dccdf91ea3914cd28b91de81eb8cdca5360fa60628a33627b"
+ },
+ "gap_costs": {
+  "g_enter": 8.077306751747079,
+  "g_stay": 0.005400467725714621,
+  "g_leave": 0.0
+ },
+ "files": {
+  "scripts/predict_test.py": "53eba7479b8f9862d596b9ecc51f0033db8bf5389c18db5995cf789bd992c5c2",
+  "scripts/download.py": "c34d180209467b4f6e92c6b0c3e035f8f3d3d6ad74be91bebef37f0fd2d8f368",
+  "src/rogii/decode/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "src/rogii/decode/candidates.py": "26d43dc8acc1b656989a9e2caef1eb6036abef0af9dc50824823aa204c81a652",
+  "src/rogii/decode/gaps.py": "c3ea3171ed03edc242fd3c346f7a350762745eec057938befb075e6a171a6bf9",
+  "src/rogii/decode/starts.py": "b33236dc91d79981f8a1a304345a3be34cb75f0dc4e4a04f3214ee1e05784cb6",
+  "src/rogii/decode/viterbi.py": "4e664195b01fa549079fc4c3c9f3dbd0a0847523aef2f9d8f4a745e20db75fd9",
+  "src/rogii/cut.py": "e2a3c3da2fb80b57320fab1cc568d9c8721404b3d466109d7131cbab91133ccd",
+  "src/rogii/tracks2.py": "f1453e1be69d124ebdeaa0599fe8974ac7d56717e932630461ab5d8e9fe9662e",
+  "src/rogii/images.py": "8a6ce11b06068c008e7e67cc013c8c2aae07c58ae6e6de524cf4effc56afa3ff",
+  "src/rogii/io.py": "1a9ecef3271e5b95bf010b5f0a8e5147da53947eaa7f6a5eb272136591dae8c2",
+  "src/rogii/paths.py": "c034e9cd93035c9e7cb70fd3049cbeefd696e15ccd17fa046276c52070b906f9",
+  "pipeline/unet/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "pipeline/unet/augment.py": "92d22ffc458c85284f0b293f126f99b21d0aee176d6d2066ec8d74ca5646984f",
+  "pipeline/unet/data.py": "b41f8a16a1ae00c6abaf7e855b60f2c8d7333d787e939f6fda80ef8695da8422",
+  "pipeline/unet/labels.py": "9c2e48ab3fb855f1b9e2750981eb76673a43b67517a1be0a013a087352bffc96",
+  "pipeline/unet/losses.py": "e22e8335d8178c8dfd89fbf01de65cd350514eee20d7795a803d7443d6c43105",
+  "pipeline/unet/metrics.py": "34f329cb6fd6c9454dfb29f5bde8baf9ea173f96cd28e7fb348aabc10efab363",
+  "pipeline/unet/net.py": "092d09e42727d5bde808284deab02b151091d767ec11515590a7080821269eab",
+  "pipeline/unet/predict.py": "41e78504e7d29472bc58619ffb05c7aa61ac61548cdd5cc7c11e80a4e84dc22e",
+  "pipeline/unet/targets.py": "76810e5a633a885bae3e8899f718f0383a109ff21ff8ebf3a18e2966ff5a9631",
+  "pipeline/unet/train.py": "ba63280c5b15a8174bed4f593a2515a22fd9eb43bfd5201bb1ddb9558cad7147",
+  "pipeline/preprocessing.py": "74ca87550a5950a3e5c488a0a379e8e138caae53faee8f29bc42737b9e439c8b"
+ }
+}

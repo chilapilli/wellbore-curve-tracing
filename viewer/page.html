@@ -1,0 +1,1856 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Error viewer · wellbore curves</title>
+<style>
+:root {
+  --bg: #0f1115; --panel: #161a21; --panel2: #1d222b; --line: #2a303b; --text: #d8dde6; --dim: #8a93a3;
+  --accent: #4aa3ff; --accent-bg: rgba(74, 163, 255, 0.12);
+}
+body.set-test { --accent: #ffb020; --accent-bg: rgba(255, 176, 32, 0.14); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+body { display: flex; flex-direction: column; border-top: 4px solid var(--accent); }
+button, select, input, textarea { font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+  border-radius: 5px; padding: 3px 7px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+code { background: var(--panel2); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+header { display: flex; align-items: center; gap: 12px; padding: 7px 12px; background: var(--panel); border-bottom: 1px solid var(--line);
+  flex-wrap: wrap; }
+.setswitch { display: flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.setswitch button { border: 0; border-radius: 0; padding: 5px 12px; background: transparent; color: var(--dim); }
+.setswitch button.on { background: var(--accent); color: #0b0d10; font-weight: 600; }
+#scoreline { font-variant-numeric: tabular-nums; }
+#scoreline b { font-size: 15px; }
+#scoreline .notscored { color: var(--accent); font-weight: 600; }
+#jobline { color: var(--dim); }
+#verabout { color: var(--dim); flex: 1 1 320px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#banner { background: var(--accent-bg); border-bottom: 1px solid var(--accent); color: var(--accent); padding: 7px 14px;
+  font-weight: 600; }
+main { flex: 1; display: grid; grid-template-columns: var(--lw, 250px) 5px minmax(0, 1fr) 5px var(--rw, 370px); min-height: 0; }
+aside, section { min-height: 0; min-width: 0; }
+.split { cursor: col-resize; background: var(--line); }
+.split:hover, .split.on { background: var(--accent); }
+#left { display: flex; flex-direction: column; background: var(--panel); }
+/* scroll bars that stay visible (macOS hides them until you scroll) */
+#wells::-webkit-scrollbar, #cards::-webkit-scrollbar { width: 11px; }
+#wells::-webkit-scrollbar-track, #cards::-webkit-scrollbar-track { background: var(--panel2); }
+#wells::-webkit-scrollbar-thumb, #cards::-webkit-scrollbar-thumb { background: #4b5463; border-radius: 6px;
+  border: 2px solid var(--panel2); }
+#wells::-webkit-scrollbar-thumb:hover, #cards::-webkit-scrollbar-thumb:hover { background: #6b7587; }
+@supports not selector(::-webkit-scrollbar) { #wells, #cards { scrollbar-color: #4b5463 var(--panel2); } }
+.wellhead { display: flex; gap: 6px; padding: 8px; }
+.wellhead input { flex: 1; min-width: 0; }
+#wells { overflow-y: scroll; flex: 1 1 45%; min-height: 80px; border-top: 1px solid var(--line); }
+.well { display: grid; grid-template-columns: 70px 44px 1fr; gap: 4px; padding: 3px 10px; cursor: pointer;
+  font-variant-numeric: tabular-nums; }
+.well:hover { background: var(--panel2); }
+.well.on { background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--accent); }
+.well .score { text-align: right; }
+.well .na { color: var(--dim); text-align: right; }
+.up { color: #3ddc84; } .down { color: #ff6b6b; }
+.mode { font-size: 11px; color: var(--dim); }
+#mmwrap { flex: 1 1 55%; border-top: 1px solid var(--line); position: relative; min-height: 120px; }
+#mm { position: absolute; inset: 0; width: 100%; height: 100%; cursor: pointer; }
+#centre { display: flex; flex-direction: column; }
+#panebar { display: flex; gap: 6px; align-items: center; padding: 4px 6px 0; color: var(--dim); font-size: 12px; flex-wrap: wrap; }
+#panebar button { font-size: 12px; padding: 1px 8px; }
+#panebar button.on { background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 600; }
+#notefilter { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; color: var(--dim); font-size: 12px; margin: 4px 0 2px; }
+#notefilter button { font-size: 12px; padding: 1px 8px; }
+#notefilter button.on { background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 600; }
+/* each pane is a header row and a view row of the parent grid (subgrid), so all headers in a row share one height
+   and the same image row sits at the same height on screen in every pane */
+#panes { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr);
+  gap: 4px; padding: 4px; min-height: 0; }
+.pane { display: grid; grid-row: span 2; grid-template-rows: subgrid; row-gap: 0; position: relative;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; min-width: 0; min-height: 0; }
+.pane[hidden] { display: none; }
+.pane.wide { grid-column: span 2; }
+.pane.focus { border-color: var(--accent); }
+.phead { display: flex; flex-direction: column; gap: 2px; padding: 3px 4px; border-bottom: 1px solid var(--line); min-width: 0; }
+.prow { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
+.prow label { color: var(--dim); font-size: 11px; display: flex; align-items: center; gap: 3px; }
+.prow input { margin: 0; }
+.prow input[type=range] { width: 52px; accent-color: var(--accent); }
+.prow { column-gap: 8px; row-gap: 3px; }
+.prow select { font-size: 11px; padding: 0 1px; }
+.prow label { white-space: nowrap; }
+.prow label[hidden] { display: none; }
+.grp { display: inline-flex; gap: 5px; align-items: center; white-space: nowrap; }
+.grp:last-child { margin-left: auto; }
+.prow .grow { flex: 1; }
+.pnum { font-size: 12px; color: var(--accent); min-width: 12px; }
+button.mini { font-size: 11px; padding: 1px 6px; }
+button.mini.on { border-color: var(--accent); color: var(--accent); }
+.view { position: relative; overflow: hidden; cursor: grab; min-height: 0; }
+.view canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pop { position: absolute; top: 4px; left: 4px; right: 4px; z-index: 3; background: rgba(22, 26, 33, 0.97);
+  border: 1px solid var(--accent); border-radius: 6px; padding: 6px 8px; font-size: 12px; cursor: default; }
+.pop[hidden] { display: none; }
+.pop .prow { margin-bottom: 3px; }
+.legend div { display: flex; gap: 6px; align-items: baseline; margin: 2px 0; }
+.legend b { color: var(--text); }
+.legend .t { color: var(--dim); }
+.legend .sw { flex: none; width: 16px; height: 9px; border: 1px solid #555; border-radius: 2px; align-self: center; }
+.view.drag { cursor: grabbing; }
+#readout { padding: 3px 10px; color: var(--dim); border-top: 1px solid var(--line); font-variant-numeric: tabular-nums;
+  height: 40px; box-sizing: border-box; overflow: hidden; flex: none; }   /* two fixed lines: hovering never moves the panes */
+#readout > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 17px; }
+#readout .warn { color: var(--accent); }
+#right { display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); }
+.rhead { padding: 8px; display: flex; flex-direction: column; gap: 6px; border-bottom: 1px solid var(--line); }
+.rhead .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { font-size: 11px; padding: 1px 6px; border-radius: 10px; border: 1px solid var(--line); cursor: pointer; user-select: none;
+  display: inline-flex; gap: 4px; align-items: center; }
+.chip.off { opacity: 0.35; }
+.sw { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+#cards { flex: 1; overflow-y: auto; padding: 6px; }
+#wellnote { flex: none; max-height: 40%; overflow-y: auto; padding: 6px 6px 0; border-bottom: 1px solid var(--line); }
+#wellnote:empty { display: none; }
+.card.wellcard { border-left-color: var(--accent); cursor: default; }
+.card { border: 1px solid var(--line); border-left: 4px solid #ffd400; background: var(--panel2); border-radius: 6px;
+  padding: 6px 8px; margin-bottom: 6px; cursor: pointer; }
+.card.sel { outline: 2px solid var(--accent); }
+.card h4 { margin: 0 0 2px; font-size: 13px; display: flex; justify-content: space-between; gap: 6px; }
+.card .meta { color: var(--dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.badge { font-size: 10px; padding: 0 5px; border-radius: 8px; border: 1px solid; }
+.badge.new { color: #ff6b6b; } .badge.same { color: var(--dim); } .badge.fixed { color: #3ddc84; }
+.card textarea, .pt textarea { width: 100%; margin-top: 5px; min-height: 30px; resize: vertical; }
+.suggest { border: 1px solid var(--accent); border-radius: 4px; margin-top: 2px; background: var(--panel); font-size: 12px; }
+.suggest div { padding: 3px 6px; cursor: pointer; white-space: pre-wrap; overflow: hidden; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.suggest div.on, .suggest div:hover { background: var(--accent); color: #fff; }
+.others { margin-top: 4px; font-size: 12px; }
+.others div { border-left: 2px solid var(--line); padding-left: 6px; margin-top: 3px; white-space: pre-wrap; }
+.others .who { color: var(--accent); font-weight: 600; }
+.section { color: var(--dim); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; margin: 10px 2px 4px; }
+.pt { border: 1px dashed var(--line); border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; background: var(--panel2); }
+.hint { color: var(--dim); font-size: 12px; padding: 4px 2px; }
+#commitbar { border-top: 1px solid var(--line); padding: 6px 8px; font-size: 12px; color: var(--dim); }
+#commitbar.dirty { color: var(--accent); }
+#commitbar button.share { margin-left: 4px; background: var(--accent); color: #0b0d10; border-color: var(--accent); font-weight: 600; }
+#commitbar button.share:disabled { opacity: 0.6; }
+#commitbar .said { margin-top: 3px; color: var(--dim); }
+#commitbar .said.warn { color: #ff6b6b; }
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--accent); border-radius: 8px; width: 520px; }
+dialog form { display: flex; flex-direction: column; gap: 8px; }
+dialog .kinds { display: flex; gap: 12px; }
+dialog label.f { display: flex; flex-direction: column; gap: 2px; color: var(--dim); }
+dialog .grp[hidden] { display: none; }
+.err { color: #ff6b6b; }
+</style>
+</head>
+<body class="set-b12">
+<header>
+  <div class="setswitch" title="t: switch set">
+    <button data-set="b12" title="b12 wells: have gt (ground truth), so they are scored">b12 · gt · scored</button>
+    <button data-set="test" title="test wells: no gt (ground truth), so no score and no error list">TEST · no gt</button>
+  </div>
+  <label>Version <select id="ver"></select></label>
+  <label>vs <select id="cmp"></select></label>
+  <span id="scoreline"></span>
+  <span id="verabout"></span>
+  <span id="jobline"></span>
+  <button id="addbtn">+ Add version</button>
+</header>
+<div id="banner" hidden></div>
+<main>
+  <aside id="left">
+    <div class="wellhead">
+      <input id="wfilter" placeholder="filter: id or mode (P, 1, RGB)">
+      <select id="wsort" title="sort wells">
+        <option value="id">id</option><option value="score">score ↑</option><option value="delta">change ↑</option>
+        <option value="mode">mode</option>
+      </select>
+    </div>
+    <div id="wells"></div>
+    <div id="mmwrap"><canvas id="mm" title="The whole well. Left: the scan. Bar: each 1,600-row window's score, red (0) to green (1). Ticks: errors on gt curves (left column) and pred curves (right column). Box: what the panes show. Click or drag to jump."></canvas></div>
+  </aside>
+  <div class="split" data-side="left" title="drag to resize the wells list; double-click to reset"></div>
+  <section id="centre">
+    <div id="panebar"></div>
+    <div id="panes"></div>
+    <div id="readout"></div>
+  </section>
+  <div class="split" data-side="right" title="drag to resize the error list; double-click to reset"></div>
+  <aside id="right">
+    <div class="rhead" id="rhead"></div>
+    <div id="wellnote"></div>
+    <div id="cards"></div>
+    <div id="commitbar"></div>
+  </aside>
+</main>
+<dialog id="adddlg">
+  <form method="dialog" id="addform">
+    <b>Add a version</b>
+    <div class="kinds">
+      <label><input type="radio" name="kind" value="postprocess" checked> post-processing change</label>
+      <label><input type="radio" name="kind" value="weights"> checkpoint</label>
+      <label><input type="radio" name="kind" value="curves"> curves CSV</label>
+    </div>
+    <label class="f">Name (letters, digits, _ . -)<input name="name" required pattern="[A-Za-z0-9_.\-]{1,80}"></label>
+    <div class="grp" data-k="postprocess">
+      <label class="f">Base version (its maps are reused)<select name="base"></select></label>
+      <label class="f">Settings, e.g. <code>MIN_TRACK=2400 THRESHOLD=0.2</code><input name="set" placeholder="MIN_TRACK=2400"></label>
+    </div>
+    <div class="grp" data-k="weights" hidden>
+      <label class="f">Checkpoint path (on this machine)<input name="weights" placeholder="checkpoints/model.pt"></label>
+      <span class="hint">Predicts on this Mac: about 30 s per well (84 b12 wells ≈ 40 min, 150 test wells ≈ 1¼ h).</span>
+    </div>
+    <div class="grp" data-k="curves" hidden>
+      <label class="f">CSV with id, curves (b12 and/or test ids)<input name="curves" placeholder="outputs/kaggle/val_test.csv"></label>
+      <label class="f">Folder of &lt;id&gt;.npy maps (optional)<input name="probs"></label>
+    </div>
+    <label class="f">Where it comes from (shown beside the version)<input name="note" maxlength="500"
+      placeholder="e.g. trained on b01–b11 on Kaggle, 30 epochs"></label>
+    <label class="f">Wells<select name="wells">
+      <option value="default">84 b12 + 150 test (default)</option><option value="b12">84 b12 only</option>
+      <option value="test">150 test only</option><option value="all-b12">all 415 b12 + 150 test</option></select></label>
+    <div class="err" id="adderr"></div>
+    <div style="display:flex; gap:8px; justify-content:flex-end">
+      <button value="cancel" formnovalidate>Cancel</button><button id="addgo" value="ok">Start</button>
+    </div>
+  </form>
+</dialog>
+<script>
+"use strict";
+// ------------------------------------------------------------------ constants
+const TILE = 256, WINDOW = 1600, MAXZ = 8;
+// Curves: one colour per curve, gt and pred alike (gt is a wide see-through band, pred a line with a dark edge, and
+// each is labelled gt 0, pred 3, ...). Neighbouring curves take neighbouring slots: this order (the dataviz reference
+// order without its yellow and magenta) passes the colour-blind checks on neighbouring slots.
+const CURVE_COLOURS = ["#257de0", "#f47230", "#00b894", "#6a4ce2", "#ec4647", "#008a17"];
+const HILITE = "#ffd400";          // an error: highlighter yellow on its curve, and on its card and minimap mark
+const SKELETON_PINK = "#ff4fd8";   // the pred skeleton over a scan
+const HIT = "#000", EXTRA = "#a0a0a0";   // gt only image: pred skeleton within 4 px of a gt curve, and elsewhere
+const ZONE_COLOUR = "#ff8a00";
+const TRACK_COLOUR = "#00d5ff", UNTRUSTED_FILL = "rgba(120,120,120,0.22)";   // stage 2 track borders; rows kept whole
+const TAU = 4, MIN_PTS = 50;       // metric: tolerance (px); a run inside a window's zone needs MIN_LEN / STEP = 50 points to count
+const DROPPED = "#ff2020";         // pred: the stretches the metric drops, dotted
+// what each pane can show: an image underneath, one prediction layer over it, curves and guides on top
+const IMAGES = [["none", "none", "nothing underneath: a plain white page (black under pred prob), so only the overlay and the curves show"],
+  ["scan", "scan", "the scan as it was scanned"],
+  ["clean", "cleaned scan", "what the next model is trained on (outputs/mixed_v3): bilevel scans after stage 2 and stage 1 (images removed, everything outside the tracks white, grid and noise faded); every other scan raw, as cleaning does not help them"],
+  ["gt", "gt only", "a white page with each gt curve as a coloured band; the pred skeleton on top is black within 4 px of a gt curve (where it would count) and grey elsewhere"],
+  ["skeleton", "pred skeleton", "a white page with the pred skeleton in black: the centre lines the pred curves are traced from"]];
+const OVERS = [["none", "none", "no prediction layer"],
+  ["prob", "pred prob", "pred probability: the model's probability for each pixel, as heat colours"],
+  ["skeleton", "pred skeleton", "the centre line of the pixels the model marks as curve (probability at or above the version's threshold), which the curves are traced from; drawn pink and thickened so it shows"]];
+// the traced curves: what is submitted and scored
+const CURVES = [["none", "none", "no curves drawn"],
+  ["gt", "gt", "the gt curves (what the annotators drew), each a thick line in its own colour (width: gt width), labelled gt 0, gt 1, …"],
+  ["pred", "pred", "the pred curves exactly as submitted, each a thin line in its own colour, labelled pred 0, pred 1, …; red dotted where the metric drops it (outside the zone, or a run under 50 px)"],
+  ["both", "gt + pred", "gt as a wide see-through band, pred as a line on top, each curve in its own colour"],
+  ["errors", "gt + pred + errors", "gt + pred, with every error highlighted in yellow and named; click one for its card"]];
+const TOGGLES = [["zone", "scored zone", "orange frame: the area the metric scores; everything outside it is ignored"],
+  ["tracks", "tracks", "stage 2's track borders (outputs/mixed_v3), dashed cyan: the cleaned scan keeps what is inside them (plus 25 px) and whitens the rest; grey rows: no tracks found, kept whole"],
+  ["win", "windows", "the 1,600-row scoring windows, each with its score"]];
+const CAT_HELP = {
+  missed: "gt curve that less than a third of lies within 4 px of any prediction",
+  merged: "gt curve whose best-covering prediction is paired with another gt curve: two curves traced as one",
+  split: "gt curve covered by several pieces, none covering a third of it",
+  impure: "gt curve covered by one piece, but F < 0.5 because the piece also runs along other ink (grid, text)",
+  weak: "gt curve that is paired, but with F < 0.8",
+  duplicate: "pred curve lying half or more on a gt curve that is already paired",
+  flat: "pred curve at most 30 px tall: usually a grid line or text",
+  vertical: "pred curve at least 100 px tall and nearly vertical: usually a grid line or track border",
+  other: "unpaired pred curve that is none of the above",
+};
+// a pane's settings (saved in this browser), then what each of the 4 panes starts with: the result with its errors,
+// whether the model's output lies on the gt ink (gt only + pred skeleton: black on it, grey off it), and how
+// post-processing traced curves from the skeleton
+const PANE_LOOK = {show: true, image: "scan", imageAlpha: 1, over: "none", overAlpha: 0.6, curves: "none", gtWidth: TAU, gtBand: 0,
+  zone: false, tracks: false, win: false, contrast: 1, bright: 1, grey: false, lineAlpha: 1};
+const PANE_DEFAULTS = [
+  {curves: "errors", zone: true, win: true},
+  {image: "gt", over: "skeleton", overAlpha: 1, zone: true},
+  {image: "skeleton", curves: "pred"},
+  {show: false, over: "prob", overAlpha: 0.8},
+];
+const CHOICES = {image: IMAGES, over: OVERS, curves: CURVES};
+const STORE = "errviewer.panes.v4";
+const isPicture = k => k === "scan" || k === "clean";      // an image made from the scan itself (no version needed)
+const showsGt = p => S.set === "b12" && ["gt", "both", "errors"].includes(p.curves);
+const showsPred = p => ["pred", "both", "errors"].includes(p.curves);
+
+// ------------------------------------------------------------------ state
+const S = {
+  meta: null, set: "b12", ver: "", cmp: "", well: null, info: null, gt: [], pred: [], cards: [], windows: [],
+  allCards: null, scope: "well", catOff: new Set(), sort: "cost", noteFilter: "all", perWell: {}, perWellCmp: {}, compare: null,
+  notes: [], me: "", sel: null, view: {x0: 0, y0: 0, s: 4}, focus: 0, overview: null, ptDraft: null,
+  alt: null, flipped: false,                                  // the vs version's data for this well; Space shows it
+};
+const $ = (q, el = document) => el.querySelector(q);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k === "text") e.textContent = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) if (k != null) e.append(k);
+  return e;
+};
+const fmt = (v, d = 3) => (v == null || Number.isNaN(v)) ? "—" : v.toFixed(d);
+const sgn = (v, d = 3) => v == null ? "" : (v >= 0 ? "+" : "") + v.toFixed(d);
+const num = v => Math.round(v).toLocaleString("en-GB");
+const catLabel = k => (S.meta.categories.find(c => c[0] === k) || [k, k === "note" ? "Note" : k])[1];
+
+async function api(path, opts) {
+  const r = await fetch(path, opts);
+  let body = null;
+  try { body = await r.json(); } catch (e) { body = null; }
+  if (!r.ok) { const err = new Error((body && body.error) || `${r.status} ${path}`); err.status = r.status; throw err; }
+  return body;
+}
+
+// ------------------------------------------------------------------ URL state
+function readUrl() {
+  const q = new URLSearchParams(location.search);
+  return {set: q.get("set"), well: q.get("well"), v: q.get("v"), cmp: q.get("cmp"),
+          y: +q.get("y") || null, x: +q.get("x") || null, s: +q.get("s") || null};
+}
+let urlTimer = 0;
+function writeUrl() {
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    const v = S.view, q = new URLSearchParams({set: S.set, well: S.well || "", v: S.flipped ? S.alt.ver : S.ver, cmp: S.cmp,
+      y: Math.round(v.y0), x: Math.round(v.x0), s: v.s.toFixed(3)});
+    history.replaceState(null, "", "?" + q);
+  }, 300);
+}
+
+// ------------------------------------------------------------------ curves
+function prepCurves(curves) {
+  // [[ [x,y] | null, ...], ...] -> [{parts: [{xs, ys, boxes, len}]}]; a part is a piece between two nulls
+  return (curves || []).map(c => {
+    const parts = []; let cur = [];
+    const flush = () => {
+      if (cur.length) {
+        const n = cur.length, xs = new Float32Array(n), ys = new Float32Array(n);
+        cur.forEach((p, i) => { xs[i] = p[0]; ys[i] = p[1]; });
+        parts.push(makePart(xs, ys));
+      }
+      cur = [];
+    };
+    for (const p of c) { if (p === null) flush(); else cur.push(p); }
+    flush();
+    return {parts};
+  });
+}
+function makePart(xs, ys) {
+  // {xs, ys, boxes, len, arc}: boxes [i0, i1, xmin, xmax, ymin, ymax] per 64 points; arc: length along it at each point
+  const n = xs.length, boxes = [], arc = new Float64Array(n);
+  for (let i0 = 0; i0 < n - 1 || (n === 1 && i0 === 0); i0 += 64) {
+    const i1 = Math.min(n - 1, i0 + 64);
+    let a = Infinity, b = -Infinity, c2 = Infinity, d = -Infinity;
+    for (let i = i0; i <= i1; i++) { a = Math.min(a, xs[i]); b = Math.max(b, xs[i]); c2 = Math.min(c2, ys[i]); d = Math.max(d, ys[i]); }
+    boxes.push([i0, i1, a, b, c2, d]);
+    if (n === 1) break;
+  }
+  for (let i = 1; i < n; i++) arc[i] = arc[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+  return {xs, ys, boxes, len: n ? arc[n - 1] : 0, arc};
+}
+function markScored(curves, zone) {
+  // Splits every curve into what the metric scores and what it drops (c.scored, c.dropped: lists of parts), the way
+  // tools/metric.py cuts a well: each part resampled every 1 px; per 1,600-row window, the zone clipped to the window;
+  // only runs of 50 consecutive points inside it count, and only if the curve keeps 50 points in that window.
+  // A point counts if it counts in any window (one on a window line is in both). No zone (TEST): all scored.
+  for (const c of curves) { c.scored = c.parts; c.dropped = []; }
+  if (!zone || !zone.length) return;
+  const samples = curves.map(c => c.parts.map(part => {
+    const L = part.len, n = L > 0 ? Math.ceil(L) + 1 : 1, sx = new Float32Array(n), sy = new Float32Array(n), {xs, ys, arc} = part;
+    for (let k = 0, j = 0; k < n; k++) {               // np.interp at s = 0, 1, 2, …, and the end of the part
+      const t = k === n - 1 ? L : k;
+      while (j < xs.length - 2 && arc[j + 1] < t) j++;
+      const seg = xs.length > 1 ? arc[j + 1] - arc[j] : 0, f = seg > 0 ? Math.min(1, Math.max(0, (t - arc[j]) / seg)) : 0;
+      sx[k] = xs.length > 1 ? xs[j] + f * (xs[j + 1] - xs[j]) : xs[0];
+      sy[k] = xs.length > 1 ? ys[j] + f * (ys[j + 1] - ys[j]) : ys[0];
+    }
+    return {sx, sy, n, keep: new Uint8Array(n), y0: part.boxes.reduce((m, b) => Math.min(m, b[4]), Infinity),
+            y1: part.boxes.reduce((m, b) => Math.max(m, b[5]), -Infinity)};
+  }));
+  const zy0 = Math.min(...zone.map(r => r[1])), zy1 = Math.max(...zone.map(r => r[3]));
+  for (let ya = Math.floor(zy0 / WINDOW) * WINDOW; ya < zy1; ya += WINDOW) {
+    const rects = zone.map(r => [r[0], Math.max(r[1], ya), r[2], Math.min(r[3], ya + WINDOW)]).filter(r => r[3] > r[1]);
+    if (!rects.length) continue;
+    const wa = Math.min(...rects.map(r => r[1])), wb = Math.max(...rects.map(r => r[3]));
+    const inside = (x, y) => rects.some(r => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3]);
+    for (const parts of samples) {
+      const runs = []; let total = 0;
+      for (const sp of parts) {
+        if (sp.y1 < wa || sp.y0 > wb) continue;
+        for (let t = 0; t < sp.n; ) {
+          if (!inside(sp.sx[t], sp.sy[t])) { t++; continue; }
+          let e = t + 1;
+          while (e < sp.n && inside(sp.sx[e], sp.sy[e])) e++;
+          if (e - t >= MIN_PTS) { runs.push([sp, t, e]); total += e - t; }
+          t = e;
+        }
+      }
+      if (total >= MIN_PTS) for (const [sp, t, e] of runs) sp.keep.fill(1, t, e);
+    }
+  }
+  curves.forEach((c, ci) => {
+    c.scored = []; c.dropped = [];
+    c.parts.forEach((part, pi) => {
+      const {keep, n} = samples[ci][pi], at = k => (k === n - 1 ? part.len : k);
+      let k = 0, from = 0;                              // arc length where the current dropped stretch starts
+      while (k < n) {
+        if (!keep[k]) { k++; continue; }
+        let e = k;
+        while (e + 1 < n && keep[e + 1]) e++;
+        if (at(k) > from) c.dropped.push(slicePart(part, from, at(k)));
+        c.scored.push(slicePart(part, at(k), at(e)));
+        from = at(e); k = e + 1;
+      }
+      if (part.len > from || (from === 0 && !keep[0])) c.dropped.push(slicePart(part, from, part.len));
+    });
+  });
+}
+function slicePart(part, a, b) {   // the stretch of a part from arc length a to b, as a part of its own
+  const {xs, ys, arc} = part, n = xs.length;
+  if (a <= 0 && b >= part.len) return part;
+  const X = [], Y = [];
+  const point = t => {
+    let j = 0;
+    while (j < n - 2 && arc[j + 1] < t) j++;
+    const seg = n > 1 ? arc[j + 1] - arc[j] : 0, f = seg > 0 ? Math.min(1, Math.max(0, (t - arc[j]) / seg)) : 0;
+    X.push(n > 1 ? xs[j] + f * (xs[j + 1] - xs[j]) : xs[0]); Y.push(n > 1 ? ys[j] + f * (ys[j + 1] - ys[j]) : ys[0]);
+  };
+  point(a);
+  for (let i = 0; i < n; i++) if (arc[i] > a && arc[i] < b) { X.push(xs[i]); Y.push(ys[i]); }
+  point(b);
+  return makePart(Float32Array.from(X), Float32Array.from(Y));
+}
+function windowSpans(curve) {       // for each 1,600-row window the curve reaches: its [xmin, xmax] there
+  const m = new Map();
+  for (const part of curve.parts) for (const [, , x0, x1, y0, y1] of part.boxes)
+    for (let k = Math.floor(y0 / WINDOW); k <= Math.floor(y1 / WINDOW); k++) {
+      const r = m.get(k);
+      if (r) { r[0] = Math.min(r[0], x0); r[1] = Math.max(r[1], x1); } else m.set(k, [x0, x1]);
+    }
+  return m;
+}
+function assignColours(curves, avoid = []) {
+  // Each curve takes the colour that, in this order: no curve of `avoid` (the gt, when colouring pred) within 60 px
+  // has; the fewest curves within 60 px have (same 1,600-row window); the fewest curves in its windows and the ones
+  // just above and below have (what shows on screen with it); no `avoid` curve in its windows has; the fewest curves
+  // in the whole well have; comes first in the palette. Neighbours always differ, and the colours are spread over the
+  // curves instead of piling onto the first free one.
+  const near = (c, d, g) => [...c.spans].some(([k, [a, b]]) => { const r = d.spans.get(k); return r && r[0] - g <= b && a <= r[1] + g; });
+  const around = (c, d) => [...c.spans.keys()].some(k => d.spans.has(k - 1) || d.spans.has(k) || d.spans.has(k + 1));
+  const less = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] < b[i]; return false; };
+  const done = [];
+  for (const c of curves) {
+    c.spans = windowSpans(c);
+    const cost = CURVE_COLOURS.map(() => [0, 0, 0, 0, 0]);
+    for (const g of avoid) {
+      const i = CURVE_COLOURS.indexOf(g.colour);
+      if (i >= 0 && near(c, g, Infinity)) { cost[i][3] = 1; if (near(c, g, 60)) cost[i][0] = 1; }
+    }
+    for (const d of done) {
+      const i = CURVE_COLOURS.indexOf(d.colour);
+      cost[i][4]++;
+      if (around(c, d)) { cost[i][2]++; if (near(c, d, 60)) cost[i][1]++; }
+    }
+    let best = 0;
+    for (let i = 1; i < cost.length; i++) if (less(cost[i], cost[best])) best = i;
+    c.colour = CURVE_COLOURS[best];
+    done.push(c);
+  }
+}
+function catMaps() {
+  const g = new Map(), p = new Map();
+  for (const c of S.cards) (c.side === "gt" ? g : p).set(`${c.curve}:${c.ya}`, c.category);
+  return {g, p};
+}
+let CATS = {g: new Map(), p: new Map()};
+
+// ------------------------------------------------------------------ tiles
+const IMGS = new Map();
+function tileImg(url) {
+  let e = IMGS.get(url);
+  if (e) { IMGS.delete(url); IMGS.set(url, e); return e; }
+  e = {img: new Image(), ok: false, bad: false};
+  e.img.onload = () => { e.ok = true; requestDraw(); };
+  e.img.onerror = () => { e.bad = true; };
+  e.img.src = url;
+  IMGS.set(url, e);
+  while (IMGS.size > 900) IMGS.delete(IMGS.keys().next().value);
+  return e;
+}
+function tileUrl(layer, z, tx, ty) {
+  const v = isPicture(layer) ? "" : `?version=${encodeURIComponent(S.ver)}`;
+  return `/tile/${S.set}/${S.well}/${layer}/${z}/${tx}_${ty}.png${v}`;
+}
+function peekImg(url) { const e = IMGS.get(url); return e && e.ok ? e.img : null; }
+
+// ------------------------------------------------------------------ panes
+const PANES = [];
+function savedLayout() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { return {}; } }
+let saveTimer = 0;
+function saveLayout() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const L = {layout: S.layout, lw: S.lw, rw: S.rw,
+               panes: PANES.map(p => Object.fromEntries(Object.keys(PANE_LOOK).map(k => [k, p[k]])))};
+    try { localStorage.setItem(STORE, JSON.stringify(L)); } catch (e) { /* private window: not kept */ }
+  }, 300);
+}
+function cleanLook(saved) {         // keep only known settings with sensible values
+  const out = {};
+  for (const [k, v] of Object.entries(saved || {})) {
+    if (!(k in PANE_LOOK) || typeof v !== typeof PANE_LOOK[k]) continue;
+    if (CHOICES[k] && !CHOICES[k].some(c => c[0] === v)) continue;
+    if (k === "gtWidth" && !(v >= 1 && v <= TAU)) continue;      // ± px of the scan
+    if (k === "gtBand" && !(v >= 0 && v <= 40)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+function buildPanes() {
+  const host = $("#panes"), saved = savedLayout();
+  S.layout = saved.layout === "grid" ? "grid" : "row";
+  PANE_DEFAULTS.forEach((d, i) => {
+    const p = {i, ...PANE_LOOK, ...d, ...cleanLook((saved.panes || [])[i])};
+    const ctl = {};
+    const changed = () => { syncControls(p); saveLayout(); requestDraw(); };
+    const select = (key, options, title) => {
+      const sel = el("select", {title});
+      options.forEach(([k, label, help]) => sel.append(el("option", {value: k, text: label, title: help})));
+      sel.addEventListener("change", () => { p[key] = sel.value; changed(); });
+      return (ctl[key] = sel);
+    };
+    const slider = (key, min, max, title) => {
+      const r = el("input", {type: "range", min, max, step: 1, title});
+      r.addEventListener("input", () => { p[key] = +r.value / 100; changed(); });
+      return (ctl[key] = r);
+    };
+    const pxSlider = (key, min, max, help) => {
+      const r = el("input", {type: "range", min, max, step: 1});
+      r.addEventListener("input", () => { p[key] = +r.value; changed(); r.title = help(p); });
+      r.addEventListener("mouseenter", () => { r.title = help(p); });
+      return (ctl[key] = r);
+    };
+    const tick = (key, label, title) => {
+      const cb = el("input", {type: "checkbox"});
+      cb.addEventListener("change", () => { p[key] = cb.checked; changed(); });
+      ctl[key] = cb;
+      return el("label", {title}, cb, label);
+    };
+    const info = el("button", {class: "mini", text: "ⓘ colours", title: "what the colours in this pane mean (click to keep it open)"});
+    const hide = el("button", {class: "mini", text: "×", title: `hide pane ${i + 1} (show it again from the bar above the panes)`,
+      onclick: () => { p.show = false; applyPaneLayout(); saveLayout(); }});
+    const adjustBtn = el("button", {class: "mini", text: "adjust ▾", title: "scan contrast, brightness and grey; line opacity"});
+    // small groups that wrap: what is underneath, what is over it and how opaque, the curves, the guides, then tools
+    const grp = (...kids) => el("span", {class: "grp"}, ...kids);
+    const ticks = TOGGLES.map(([k, l, t]) => tick(k, l, t));     // titles of the selects follow the chosen option
+    const head = el("div", {class: "phead"}, el("div", {class: "prow"},
+      grp(el("b", {class: "pnum", text: String(i + 1)}),
+        el("label", {}, "image", select("image", IMAGES, "")),
+        slider("imageAlpha", 0, 100, "image opacity: towards 0 the image fades into a plain page (white, or black under pred prob), as image none"),
+        el("label", {}, "band", pxSlider("gtBand", 0, 40, gtBandHelp))),
+      grp(el("label", {}, "overlay", select("over", OVERS, "")), slider("overAlpha", 0, 100, "overlay opacity")),
+      grp(el("label", {}, "curves", select("curves", CURVES, "")), el("label", {}, "gt width", pxSlider("gtWidth", 1, TAU, gtWidthHelp))),
+      grp(...ticks),
+      grp(info, adjustBtn, hide)));
+    // pop-overs float over the image, so opening one never moves this pane's image against the others
+    const reset = el("button", {class: "mini", text: "reset"});
+    const adjust = el("div", {class: "pop"},
+      el("div", {class: "prow"},
+        el("label", {}, "contrast", slider("contrast", 20, 400, "scan contrast (100 = as scanned)")),
+        el("label", {}, "brightness", slider("bright", 20, 300, "scan brightness (100 = as scanned)")),
+        tick("grey", "grey", "show the scan in grey"),
+        el("label", {}, "line opacity", slider("lineAlpha", 0, 100, "opacity of the drawn gt and pred lines")), reset,
+        el("button", {class: "mini", text: "close", onclick: () => { adjust.hidden = true; syncControls(p); }})));
+    adjust.hidden = true;
+    adjustBtn.addEventListener("click", () => { adjust.hidden = !adjust.hidden; syncControls(p); });
+    reset.addEventListener("click", () => { Object.assign(p, {contrast: 1, bright: 1, grey: false, lineAlpha: 1}); changed(); });
+    const legend = el("div", {class: "pop legend"}); legend.hidden = true;
+    info.addEventListener("mouseenter", () => { renderLegend(p); legend.hidden = false; });
+    info.addEventListener("mouseleave", () => { if (!p.pinLegend) legend.hidden = true; });
+    info.addEventListener("click", () => { p.pinLegend = !p.pinLegend; renderLegend(p); legend.hidden = !p.pinLegend; info.classList.toggle("on", p.pinLegend); });
+    const canvas = el("canvas");
+    const view = el("div", {class: "view"}, canvas, adjust, legend);
+    const box = el("div", {class: "pane"}, head, view);
+    host.append(box);
+    Object.assign(p, {ctl, canvas, view, box, legend, adjust, adjustBtn});
+    syncControls(p);
+    hookPane(p);
+    PANES.push(p);
+  });
+  applyPaneLayout();
+}
+function syncControls(p) {
+  const c = p.ctl;
+  for (const k of ["image", "over", "curves"]) c[k].value = p[k];
+  for (const k of ["zone", "tracks", "win", "grey"]) c[k].checked = p[k];
+  for (const k of ["imageAlpha", "overAlpha", "contrast", "bright", "lineAlpha"]) c[k].value = Math.round(p[k] * 100);
+  c.imageAlpha.disabled = p.image === "none";
+  c.overAlpha.disabled = p.over === "none";
+  c.gtWidth.value = p.gtWidth; c.gtWidth.closest("label").hidden = !showsGt(p);
+  c.gtBand.value = p.gtBand; c.gtBand.closest("label").hidden = !(p.image === "gt" && S.set === "b12");
+  c.curves.querySelector("option[value=gt]").disabled = S.set === "test";
+  // hovering a select explains what it shows now (option tooltips do not show in an open list on every browser)
+  const help = (k, list, what) => { const o = list.find(x => x[0] === p[k]); c[k].title = `${what}: ${o[1]}: ${o[2]}`; };
+  help("image", IMAGES, "image underneath");
+  help("over", OVERS, `prediction layer over the image (keys 1–${OVERS.length})`);
+  help("curves", CURVES, "traced curves, what is submitted and scored");
+  p.adjustBtn.textContent = p.adjust.hidden ? "adjust ▾" : "adjust ▴";
+  if (!p.legend.hidden) renderLegend(p);
+}
+function applyPaneLayout() {
+  const vis = PANES.filter(p => p.show);
+  if (!vis.length) { PANES[0].show = true; return applyPaneLayout(); }
+  const n = vis.length, cols = S.layout === "grid" ? Math.min(2, n) : n, rows = Math.ceil(n / cols), host = $("#panes");
+  host.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  host.style.gridTemplateRows = Array(rows).fill("auto minmax(0, 1fr)").join(" ");
+  PANES.forEach(p => { p.box.hidden = !p.show; p.box.classList.remove("wide"); });
+  if (S.layout === "grid" && n === 3) vis[2].box.classList.add("wide");      // three in a 2 × 2: the last one full width
+  if (!PANES[S.focus] || !PANES[S.focus].show) setFocus(vis[0].i);
+  renderPaneBar(); requestDraw();
+}
+function renderPaneBar() {
+  const bar = $("#panebar"); bar.replaceChildren("Panes");
+  for (const p of PANES) bar.append(el("button", {class: p.show ? "on" : "", text: String(p.i + 1),
+    title: `${p.show ? "hide" : "show"} pane ${p.i + 1}`, onclick: () => { p.show = !p.show; applyPaneLayout(); saveLayout(); }}));
+  bar.append(" · layout");
+  for (const [k, label] of [["row", "side by side"], ["grid", "2 × 2"]])
+    bar.append(el("button", {class: S.layout === k ? "on" : "", text: label,
+      title: k === "row" ? "all panes in one row" : "two panes on top, two below",
+      onclick: () => { S.layout = k; applyPaneLayout(); saveLayout(); }}));
+  bar.append(" · ", el("button", {text: "reset panes", title: "every pane back to how it started",
+    onclick: () => { try { localStorage.removeItem(STORE); } catch (e) {} location.reload(); }}));
+}
+function gtDrawWidth(p) {        // the gt curves, in screen px: ±gtWidth px of the scan to scale, 2 px at least so it shows zoomed out
+  return Math.max(2, 2 * p.gtWidth / S.view.s);
+}
+function gtWidthHelp(p) {
+  const w = 2 * p.gtWidth / S.view.s;
+  return `gt width: ±${p.gtWidth} px of the scan${p.gtWidth === TAU ? " (far right): the metric's tolerance, so a pred line inside the band counts" : `; the metric counts a pred line within ±${TAU} px`}` +
+    `. At this zoom ${Math.round(gtDrawWidth(p))} px on screen` + (w < 2 ? " (2 px at least, so wider than to scale: zoom in)" : "");
+}
+function gtBandWidth(p) {       // the gt curves on the gt only image, in screen px; 0: ±4 px to scale (3 px at least), or 2.5 px on black
+  return p.gtBand || (p.over === "prob" ? 2.5 : Math.max(3, 2 * TAU / S.view.s));
+}
+function gtBandHelp(p) {
+  return `band: the gt curves on the gt only image, ${p.gtBand ? p.gtBand + " px on screen" : "to scale (far left): ±4 px, the metric's tolerance"}` +
+    `; now ${Math.round(gtBandWidth(p))} px. Black/grey on the pred skeleton always uses ±4 px, whatever the band`;
+}
+function mainPane() { return PANES.find(p => p.show) || PANES[0]; }
+function paneSize(p) { return {w: p.view.clientWidth, h: p.view.clientHeight}; }
+function setFocus(i) { S.focus = i; PANES.forEach(p => p.box.classList.toggle("focus", p.i === i)); }
+
+// ------------------------------------------------------------------ what the colours mean, for one pane's settings
+function renderLegend(p) {
+  const L = p.legend; L.replaceChildren();
+  const row = (sw, b, t) => L.append(el("div", {}, sw ? el("span", {class: "sw", style: `background:${sw}`}) : el("span", {class: "sw", style: "visibility:hidden"}),
+    el("span", {}, b ? el("b", {text: b + " "}) : "", el("span", {class: "t", text: t}))));
+  const head = t => L.append(el("div", {}, el("b", {text: t})));
+  const palette = `linear-gradient(90deg,${CURVE_COLOURS.join(",")})`, b12 = S.set === "b12";
+  head(`Pane ${p.i + 1}: what the colours mean`);
+  const dark = p.over === "prob";
+  if (p.image !== "none" && p.imageAlpha < 1) row(null, "Image opacity:", `${Math.round(p.imageAlpha * 100)} %, fading into a plain ${dark ? "black" : "white"} page`);
+  if (isPicture(p.image)) row(null, "Image:", (p.image === "scan" ? "the scan as scanned" : "the cleaned scan (outputs/mixed_v3)" +
+    (S.info && !S.info.cleaned ? ": not cleaned yet" : S.info && S.info.cleaned_raw ? ": raw, as only bilevel scans are cleaned" : "")) + (pictureFilter(p) ? ", with contrast/brightness/grey changed" : ""));
+  else if (p.image === "none") row(dark ? "#000" : "#fff", "Image:", `none: a plain ${dark ? "black" : "white"} page`);
+  else if (p.image === "gt" && !b12) row(dark ? "#000" : "#fff", "Image:", "blank: TEST wells have no gt");
+  else if (p.image === "gt") {
+    row(palette, "Image:", (dark ? "a black page (so the heat colours show), each gt curve a line" : "a white page, each gt curve a band") +
+      " in its own colour, labelled gt 0, gt 1, …");
+    if (p.gtBand) row(null, "", `the band is ${p.gtBand} px on screen (band slider; far left: ±4 px to scale)`);
+    else if (!dark) row(null, "", "the band is ±4 px (the metric's tolerance) to scale at zoom 1:2.7 and closer; zoomed out it stays 3 px wide, wider than the tolerance; the band slider sets a fixed width");
+    if (p.over === "skeleton") {
+      row(HIT, "", "black: pred skeleton within 4 px of a gt curve, where it can count");
+      row(EXTRA, "", "grey: pred skeleton away from every gt curve (the model fired on other ink or paper); click it for the error nearest it");
+      row(null, "", "a band with no black on it: gt ink the model did not find");
+    }
+  } else {
+    row(dark ? "#fff" : "#000", "Image:", `the pred skeleton, ${dark ? "white on black" : "black on white"}: the centre lines of the pixels the model marks as curve, which post-processing traces the curves from`);
+    if (showsPred(p)) row(null, "", "skeleton with no pred line on it was dropped by post-processing (a piece too small, or a curve under MIN_TRACK)");
+  }
+  const pct = p.overAlpha < 1 ? ` (at ${Math.round(p.overAlpha * 100)} % opacity)` : "";
+  if (p.over === "prob") {
+    const v = currentVersion(), th = v && v.meta && v.meta.threshold != null ? v.meta.threshold : null;
+    L.append(el("div", {}, el("span", {class: "sw", style: "background:linear-gradient(90deg,#300,#f00,#ff0,#fff)"}),
+      el("span", {}, el("b", {text: "Overlay: "}), el("span", {class: "t", text: "pred probability, how sure the model is that a pixel is curve" + pct}))));
+    row("rgba(153,0,0,0.5)", "", `dark red, faint: 0.1–0.3, unsure${th != null ? ` (post-processing keeps everything from ${th})` : ""}`);
+    row("#ff5900", "", "red to orange: 0.3–0.6, likely curve");
+    row("#ffff20", "", "yellow: 0.6–0.85, sure");
+    row("#ffffd9", "", "white: 0.85–1, certain");
+    row(null, "", "see-through below 0.5, solid from 0.5; nothing below about 0.05");
+  } else if (p.over === "skeleton") {
+    const what = "pred skeleton (the centre line of the pixels at or above the threshold)";
+    if (p.image === "gt" && b12) row(null, "Overlay:", what + ", black and grey (above)" + pct);
+    else row(SKELETON_PINK, "Overlay:", what + ", painted pink and thickened" + pct);
+  }
+  if (showsGt(p)) {
+    row(palette, "gt:", (p.curves === "gt" ? "a thick line" : "a wide see-through band") + ` per curve, ±${p.gtWidth} px of the scan (gt width; ±${TAU} is the metric's tolerance), 2 px on screen at least; gt curves near each other always differ in colour; labelled gt 0, gt 1, …`);
+    row(null, "", `a pred line within ±4 px of a gt curve counts: at this zoom that is ${Math.round(2 * TAU / S.view.s)} px across`);
+  }
+  if (p.curves === "gt" && !b12) row(null, "Curves:", "TEST wells have no gt");
+  if (showsPred(p)) {
+    row(palette, "pred:", `a ${PRED_WIDTH} px line per curve where the metric scores it, the colours spread so curves near each other always differ (and never the colour of a gt curve beside them), labelled pred 0, pred 1, …: the curves exactly as submitted`);
+    if (S.info && S.info.zoneRects) row(DROPPED, "", "red dotted, same width: what the metric drops, so it scores as if it were not there: outside the zone, or a run under 50 px inside one 1,600-row window's zone (a piece between two gaps, or a stub cut off by the zone edge or a window line), or all of a curve that keeps under 50 px in a window");
+    else row(null, "", "no zone for this well: every pred line drawn as scored");
+  }
+  if (p.curves === "errors" && b12) row(HILITE, "errors:", "yellow: the stretch of curve (in one 1,600-row window) where an error costs score, named beside it; click the ring or the name for its card, with the cursor in its note. Hover an error type on the right for what it means");
+  if (p.zone) row(ZONE_COLOUR, "scored zone:", "only what is inside the orange frame is scored");
+  if (p.tracks) {
+    if (S.info && S.info.tracks) {
+      row(TRACK_COLOUR, "tracks:", "dashed cyan: each track's left and right border from stage 2; the cleaned scan keeps what is inside (plus 25 px for spikes) and whitens the rest");
+      if (S.info.tracks.untrusted.length) row(UNTRUSTED_FILL, "", "grey rows: no tracks found there, kept whole");
+    } else row(null, "tracks:", "none for this well: not cleaned yet");
+  }
+  if (p.win) row("hsl(60,75%,55%)", "windows:", "dotted line every 1,600 rows; label: window score (red 0 → green 1), pairs, spurious");
+  row("#ff3df5", "notes:", "pink dot: your note; amber dot: a teammate's");
+}
+
+function hookPane(p) {
+  let drag = null;
+  p.view.addEventListener("mousedown", e => {
+    if (e.target !== p.canvas) return;
+    setFocus(p.i);
+    drag = {x: e.clientX, y: e.clientY, x0: S.view.x0, y0: S.view.y0, moved: false};
+    p.view.classList.add("drag");
+  });
+  window.addEventListener("mousemove", e => {
+    if (drag && (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 3)) {
+      drag.moved = true;
+      S.view.x0 = drag.x0 - (e.clientX - drag.x) * S.view.s;
+      S.view.y0 = drag.y0 - (e.clientY - drag.y) * S.view.s;
+      clampView(); requestDraw();
+    }
+  });
+  window.addEventListener("mouseup", e => {
+    if (!drag) return;
+    const d = drag; drag = null; p.view.classList.remove("drag");
+    if (!d.moved && e.target === p.canvas) clickPane(p, e);
+  });
+  p.view.addEventListener("mousemove", e => readout(p, e));
+  p.view.addEventListener("wheel", e => {
+    e.preventDefault();
+    const r = p.view.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const k = Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 120) / 400);
+    zoomAt(mx, my, k);
+  }, {passive: false});
+}
+function zoomAt(mx, my, k) {
+  const v = S.view, sx = v.x0 + mx * v.s, sy = v.y0 + my * v.s;
+  v.s = Math.min(Math.max(v.s * k, 1 / 16), 512);
+  v.x0 = sx - mx * v.s; v.y0 = sy - my * v.s;
+  clampView(); requestDraw();
+}
+function clampView() {
+  if (!S.info) return;
+  const v = S.view, {w, h} = paneSize(mainPane());
+  if (!w || !h) return;
+  v.x0 = Math.min(Math.max(v.x0, -w * v.s * 0.9), S.info.W - w * v.s * 0.1);
+  v.y0 = Math.min(Math.max(v.y0, -h * v.s * 0.9), S.info.H - h * v.s * 0.1);
+  writeUrl();
+}
+function fitWidth() {
+  if (!S.info) return;
+  const {w} = paneSize(mainPane());
+  S.view.s = S.info.W / w; S.view.x0 = 0;
+  clampView(); requestDraw();
+}
+function flyTo(x0, y0, x1, y1) {
+  const {w, h} = paneSize(mainPane()), m = 60;
+  const s = Math.max((x1 - x0 + 2 * m) / w, (y1 - y0 + 2 * m) / h, 0.5);
+  S.view.s = s; S.view.x0 = (x0 + x1) / 2 - w * s / 2; S.view.y0 = (y0 + y1) / 2 - h * s / 2;
+  clampView(); requestDraw();
+}
+
+let drawPending = false;
+function requestDraw() { if (!drawPending) { drawPending = true; requestAnimationFrame(() => { drawPending = false; drawAll(); }); } }
+function drawAll() { PANES.forEach(drawPane); drawMinimap(); }
+
+function drawTiles(ctx, layer, z, span, r) {
+  const v = S.view;
+  prefetch(layer, z, span, r);
+  for (let ty = r.ty0; ty <= r.ty1; ty++) for (let tx = r.tx0; tx <= r.tx1; tx++) {
+    const dx = (tx * span - v.x0) / v.s, dy = (ty * span - v.y0) / v.s, ds = span / v.s;
+    const e = tileImg(tileUrl(layer, z, tx, ty));
+    if (e.ok) { ctx.drawImage(e.img, dx, dy, ds, ds); continue; }
+    for (let k = 1; k <= 3 && z + k <= MAXZ; k++) {           // a coarser tile while this one loads
+      const img = peekImg(tileUrl(layer, z + k, tx >> k, ty >> k));
+      if (img) {
+        const f = TILE / 2 ** k;
+        ctx.drawImage(img, (tx % 2 ** k) * f, (ty % 2 ** k) * f, f, f, dx, dy, ds, ds);
+        break;
+      }
+    }
+  }
+}
+// Only the tiles on screen are drawn; the ring around them (half a screen above and below, a tile either side) is
+// requested too, after them, so a pan or scroll finds it loaded. Not drawn, and only fetched once (IMGS keeps it).
+function prefetch(layer, z, span, r) {
+  const pad = Math.max(1, Math.ceil((r.ty1 - r.ty0 + 1) / 2));
+  const nx = Math.ceil(S.info.W / span) - 1, ny = Math.ceil(S.info.H / span) - 1;
+  const x0 = Math.max(0, r.tx0 - 1), x1 = Math.min(nx, r.tx1 + 1), y0 = Math.max(0, r.ty0 - pad), y1 = Math.min(ny, r.ty1 + pad);
+  setTimeout(() => {                          // after this frame's own requests, which go first
+    for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+      if (ty >= r.ty0 && ty <= r.ty1 && tx >= r.tx0 && tx <= r.tx1) continue;
+      const url = tileUrl(layer, z, tx, ty);
+      if (!IMGS.has(url)) tileImg(url);
+    }
+  }, 0);
+}
+function pictureFilter(p) {
+  const f = [];
+  if (p.contrast !== 1) f.push(`contrast(${p.contrast})`);
+  if (p.bright !== 1) f.push(`brightness(${p.bright})`);
+  if (p.grey) f.push("grayscale(1)");
+  return f.join(" ");
+}
+function drawPane(p) {
+  if (!p.show) return;
+  p.errTags = []; p.ringHalf = 0; p.offLayer = null;          // what a click can land on, refilled as it draws
+  const {w, h} = paneSize(p), dpr = window.devicePixelRatio || 1;
+  if (p.canvas.width !== Math.round(w * dpr) || p.canvas.height !== Math.round(h * dpr)) {
+    p.canvas.width = Math.round(w * dpr); p.canvas.height = Math.round(h * dpr);
+  }
+  const ctx = p.canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, w, h);
+  if (!S.info) return;
+  const v = S.view, W = S.info.W, H = S.info.H;
+  const z = Math.max(0, Math.min(MAXZ, Math.floor(Math.log2(Math.max(v.s / dpr, 1)))));
+  const span = TILE * 2 ** z;
+  ctx.imageSmoothingEnabled = v.s > 1;
+  const r = tileRange(span, w, h), b12 = S.set === "b12", gtImage = p.image === "gt" && b12;
+  const imgA = S.peek ? 1 : p.imageAlpha;                    // image opacity, over a plain page (Space: full)
+  const dark = p.over === "prob", [pa, pb] = toScreen(0, 0), [pc, pd] = toScreen(W, H);
+  if (!isPicture(p.image) || imgA < 1) { ctx.fillStyle = dark ? "#000" : "#fff"; ctx.fillRect(pa, pb, pc - pa, pd - pb); }
+  if (isPicture(p.image)) {
+    ctx.save(); ctx.filter = pictureFilter(p) || "none";     // contrast, brightness, grey: the scan only
+    ctx.globalAlpha = imgA; drawTiles(ctx, p.image, z, span, r);
+    ctx.restore();
+    if (p.image === "clean" && S.info.cleaned === undefined) msg(ctx, w, h, "the viewer server is older than this page: restart it (Ctrl+C, python -m viewer) and reload");
+    else if (p.image === "clean" && !S.info.cleaned) msg(ctx, w, h, "this well is not cleaned yet (outputs/mixed_v3)");
+  } else {           // a plain page (with the gt curves as bands, or the pred skeleton); black under the heat colours
+    if (p.image === "gt" && b12 && !dark) strokeCurves(ctx, w, h, S.gt, {width: gtBandWidth(p), alpha: imgA});
+    if (p.image === "skeleton") {
+      if (S.ver) drawLayer(p, ctx, dpr, "skeleton", dark ? "#fff" : "#000", imgA);
+      else msg(ctx, w, h, "pick a version to see its skeleton");
+    }
+    if (p.image === "gt" && !b12) msg(ctx, w, h, "TEST wells have no gt");
+  }
+  if (S.peek) return;                                        // H (or Space without a vs version) held: the image alone
+  if (p.over !== "none" && p.overAlpha > 0) {
+    if (!S.ver) msg(ctx, w, h, "pick a version to see its prediction");
+    else if (gtImage && p.over !== "prob") drawLayer(p, ctx, dpr, p.over, EXTRA, p.overAlpha, HIT);   // black on the gt, grey off it
+    else if (p.over === "skeleton") drawLayer(p, ctx, dpr, "skeleton", SKELETON_PINK, p.overAlpha);
+    else { ctx.save(); ctx.globalAlpha = p.overAlpha; drawTiles(ctx, p.over, z, span, r); ctx.restore(); }
+  }
+  if (gtImage && p.over === "prob") strokeCurves(ctx, w, h, S.gt, {width: gtBandWidth(p), alpha: p.imageAlpha});   // gt over the heat colours
+  if (p.zone && S.info.zone) drawZone(ctx);
+  if (p.tracks) { if (S.info.tracks) drawTracks(ctx, w, h); else msg(ctx, w, h, "no track borders: this well is not cleaned yet"); }
+  const a = p.lineAlpha, tags = p.win ? drawWindows(ctx, w, h) : [];       // name tags keep clear of the window labels
+  if (a > 0) {
+    // gt: a see-through band (a solid line when alone); pred: a line with a dark edge on top; errors: yellow rings over both
+    const band = gtDrawWidth(p);                               // gt width, in screen px
+    if (showsGt(p)) strokeCurves(ctx, w, h, S.gt, {width: band, alpha: (p.curves === "gt" ? 0.9 : 0.5) * a});
+    if (showsPred(p)) strokePred(ctx, w, h, S.pred, {width: PRED_WIDTH, alpha: a});
+    const errs = p.curves === "errors" && b12 ? drawErrors(p, ctx, w, h, a, Math.max(band, 6) + 2) : [];
+    for (const e of errs) {                                    // names: errors first, they matter most; a click on one opens its card
+      const at = placeLabel(ctx, tags, w, h, e.at, e.text, {bg: HILITE});
+      if (at) p.errTags.push([at, e.card]);
+    }
+  }
+  if (gtImage || (a > 0 && showsGt(p))) labelCurves(ctx, w, h, S.gt, "gt", tags);
+  if (a > 0 && showsPred(p)) labelCurves(ctx, w, h, S.pred, "pred", tags);
+  drawSelection(ctx);
+  drawPoints(ctx);
+  if (S.flipped) flipBadge(ctx, w);
+}
+function flipBadge(ctx, w) {                                 // top left of each pane: which version is drawn
+  ctx.save(); ctx.font = "bold 14px sans-serif";
+  let text = `B: ${S.ver} (release Space for A)`;
+  if (ctx.measureText(text).width > w - 32) text = `B: ${S.ver}`;
+  const tw = ctx.measureText(text).width;
+  ctx.fillStyle = "rgba(255, 196, 0, 0.95)"; ctx.fillRect(8, 8, tw + 16, 26);
+  ctx.fillStyle = "#000"; ctx.fillText(text, 16, 26); ctx.restore();
+}
+function tileRange(span, w, h) {
+  const v = S.view, W = S.info.W, H = S.info.H;
+  return {tx0: Math.max(0, Math.floor(v.x0 / span)), tx1: Math.min(Math.ceil(W / span) - 1, Math.floor((v.x0 + w * v.s) / span)),
+          ty0: Math.max(0, Math.floor(v.y0 / span)), ty1: Math.min(Math.ceil(H / span) - 1, Math.floor((v.y0 + h * v.s) / span))};
+}
+function drawLayer(p, ctx, dpr, layer, colour, alpha, hit = null) {
+  // a pred layer (mask or skeleton) in one colour. The skeleton is 1 px wide: it is taken from the next finer zoom
+  // level (no pixel is lost when it is scaled) and thickened by one screen pixel, so it shows at every zoom.
+  // hit: the colour of the part within 4 px of a gt curve (the gt curves drawn ±4 px wide, cut down to the layer)
+  const {w, h} = paneSize(p), thin = layer === "skeleton";
+  p.offLayer = layer;                                         // what a click can test for (skeletonAt)
+  const z = Math.max(0, Math.min(MAXZ, (thin ? Math.ceil : Math.floor)(Math.log2(Math.max(S.view.s / dpr, 1)))));
+  const span = TILE * 2 ** z;
+  const off = p.off || (p.off = document.createElement("canvas"));
+  if (off.width !== p.canvas.width || off.height !== p.canvas.height) { off.width = p.canvas.width; off.height = p.canvas.height; }
+  const o = off.getContext("2d");
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.clearRect(0, 0, off.width, off.height);
+  o.setTransform(dpr, 0, 0, dpr, 0, 0); o.imageSmoothingEnabled = !thin && ctx.imageSmoothingEnabled;
+  drawTiles(o, layer, z, span, tileRange(span, w, h));
+  o.setTransform(1, 0, 0, 1, 0, 0);
+  if (thin) { const k = Math.max(1, Math.round(dpr)); o.drawImage(off, k, 0); o.drawImage(off, 0, k); }
+  o.globalCompositeOperation = "source-in"; o.fillStyle = colour; o.fillRect(0, 0, off.width, off.height);
+  let both = null;
+  if (hit) {
+    both = p.off2 || (p.off2 = document.createElement("canvas"));
+    if (both.width !== off.width || both.height !== off.height) { both.width = off.width; both.height = off.height; }
+    const b = both.getContext("2d");
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = "source-over"; b.clearRect(0, 0, both.width, both.height);
+    b.setTransform(dpr, 0, 0, dpr, 0, 0); strokeCurves(b, w, h, S.gt, {width: Math.max(1, 2 * TAU / S.view.s), colour: "#000"});
+    b.setTransform(1, 0, 0, 1, 0, 0); b.globalCompositeOperation = "destination-in"; b.drawImage(off, 0, 0);
+    b.globalCompositeOperation = "source-in"; b.fillStyle = hit; b.fillRect(0, 0, both.width, both.height);
+  }
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha;
+  ctx.drawImage(off, 0, 0); if (both) ctx.drawImage(both, 0, 0); ctx.restore();
+}
+function msg(ctx, w, h, text) { ctx.fillStyle = "#8a93a3"; ctx.font = "13px sans-serif"; ctx.fillText(text, 12, 22); }
+function toScreen(x, y) { const v = S.view; return [(x - v.x0) / v.s, (y - v.y0) / v.s]; }
+
+function drawZone(ctx) {
+  ctx.save(); ctx.strokeStyle = ZONE_COLOUR; ctx.setLineDash([]); ctx.lineWidth = 3;
+  for (const [x0, y0, x1, y1] of S.info.zoneRects) {
+    const [a, b] = toScreen(x0, y0), [c, d] = toScreen(x1, y1);
+    ctx.strokeRect(a, b, c - a, d - b);
+  }
+  ctx.restore();
+}
+function drawTracks(ctx, w, h) {
+  // stage 2's borders (polylines, scan px) as dashed cyan lines over a dark edge; rows with no tracks shaded grey
+  const t = S.info.tracks, v = S.view, ya = v.y0, yb = v.y0 + h * v.s;
+  ctx.save();
+  ctx.fillStyle = UNTRUSTED_FILL;
+  for (const [y0, y1] of t.untrusted) {
+    if (y1 < ya || y0 > yb) continue;
+    const [a, b] = toScreen(0, y0), [c, d] = toScreen(S.info.W, y1);
+    ctx.fillRect(a, b, c - a, d - b);
+  }
+  const path = new Path2D();
+  for (const line of t.borders) {
+    if (line[line.length - 1][1] < ya || line[0][1] > yb) continue;
+    line.forEach(([x, y], i) => { const [sx, sy] = toScreen(x + 0.5, y + 0.5); i ? path.lineTo(sx, sy) : path.moveTo(sx, sy); });
+  }
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 4; ctx.stroke(path);
+  ctx.strokeStyle = TRACK_COLOUR; ctx.lineWidth = 2; ctx.setLineDash([10, 6]); ctx.stroke(path);
+  ctx.restore();
+}
+function drawWindows(ctx, w, h) {
+  const v = S.view, first = Math.floor(v.y0 / WINDOW), last = Math.floor((v.y0 + h * v.s) / WINDOW), labels = [];
+  if (last - first > 80) return labels;
+  const win = new Map(S.windows.map(x => [x.ya, x]));
+  ctx.save(); ctx.font = "11px sans-serif";
+  for (let k = Math.max(0, first); k <= last; k++) {
+    const y = (k * WINDOW - v.y0) / v.s;
+    ctx.strokeStyle = "rgba(255,255,255,0.18)"; ctx.setLineDash([2, 4]);
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    const wd = win.get(k * WINDOW);
+    if (wd && S.set === "b12") {
+      const t = `S ${wd.S.toFixed(2)} · ${wd.pairs}/${wd.nG} paired · ${wd.spurious} spurious`;
+      ctx.fillStyle = "rgba(11,13,16,0.8)"; ctx.fillRect(3, y + 2, ctx.measureText(t).width + 6, 15);
+      labels.push([3, y + 2, 9 + ctx.measureText(t).width, y + 17]);
+      ctx.fillStyle = scoreColour(wd.S); ctx.fillText(t, 6, y + 13);
+    }
+  }
+  ctx.restore();
+  return labels;
+}
+function scoreColour(s) { return `hsl(${Math.round(120 * Math.max(0, Math.min(1, s)))}, 75%, 55%)`; }
+
+function viewBounds(w, h) {         // the image area a pane shows (with a margin), and how far to thin points
+  const v = S.view, m = 12 * v.s;
+  return {xa: v.x0 - m, xb: v.x0 + w * v.s + m, ya: v.y0 - m, yb: v.y0 + h * v.s + m, step: Math.max(1, Math.floor(v.s / 6))};
+}
+function addPart(path, part, B, y0 = -Infinity, y1 = Infinity) {
+  // the stretch of one piece inside the view (and inside rows y0..y1) as screen lines; points are thinned when zoomed
+  // out (about one per 6 screen px). Returns whether anything was added.
+  const v = S.view, {xs, ys} = part, ya = Math.max(B.ya, y0), yb = Math.min(B.yb, y1);
+  let open = false, any = false;
+  for (const [i0, i1, bx0, bx1, by0, by1] of part.boxes) {
+    if (bx1 < B.xa || bx0 > B.xb || by1 < ya || by0 > yb) { open = false; continue; }
+    for (let i = i0; ; i = Math.min(i + B.step, i1)) {
+      if (ys[i] < y0 || ys[i] > y1) open = false;
+      else {
+        const X = (xs[i] - v.x0) / v.s, Y = (ys[i] - v.y0) / v.s;
+        if (open) path.lineTo(X, Y); else { path.moveTo(X, Y); open = true; any = true; }
+      }
+      if (i >= i1) break;
+    }
+  }
+  return any;
+}
+function strokeCurves(ctx, w, h, curves, {width, alpha = 1, colour = null}) {
+  // each curve as one path in its own colour (or `colour`)
+  const B = viewBounds(w, h);
+  ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.setLineDash([]); ctx.globalAlpha = alpha; ctx.lineWidth = width;
+  for (const c of curves) {
+    const path = new Path2D();
+    let any = false;
+    for (const part of c.parts) any = addPart(path, part, B) || any;
+    if (any) { ctx.strokeStyle = colour || c.colour; ctx.stroke(path); }
+  }
+  ctx.restore();
+}
+const PRED_WIDTH = 2;
+function strokePred(ctx, w, h, curves, {width, alpha = 1}) {
+  // pred curves: what the metric scores as a solid line in the curve's colour; what it drops (outside the zone, or a
+  // run under 50 px inside a window's zone; see markScored) as a red dotted line of the same width
+  const B = viewBounds(w, h), dropped = new Path2D();
+  let anyDropped = false;
+  ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "round"; ctx.globalAlpha = alpha; ctx.lineWidth = width;
+  ctx.setLineDash([]);
+  for (const c of curves) {
+    const path = new Path2D();
+    let any = false;
+    for (const part of c.scored || c.parts) any = addPart(path, part, B) || any;
+    if (any) { ctx.strokeStyle = c.colour; ctx.stroke(path); }
+    for (const part of c.dropped || []) anyDropped = addPart(dropped, part, B) || anyDropped;
+  }
+  if (anyDropped) { ctx.setLineDash([0.01, width + 3]); ctx.strokeStyle = DROPPED; ctx.stroke(dropped); }
+  ctx.restore();
+}
+const ERR_SHORT = {missed: "missed", merged: "merged", split: "split", impure: "impure", weak: "weak", duplicate: "duplicate",
+  flat: "flat", vertical: "vertical", other: "spurious"};
+function drawErrors(p, ctx, w, h, alpha, inner) {
+  // every error of this well that the list on the right shows: a yellow ring around its curve's stretch in that window,
+  // drawn on top but hollow (wider than the gt band) so the gt and pred inside stay visible. Returns where to name each.
+  const B = viewBounds(w, h), path = new Path2D(), out = [];
+  for (const c of S.cards) {
+    if (c.id !== S.well || !cardShown(c)) continue;
+    const curve = (c.side === "gt" ? S.gt : S.pred)[c.curve];
+    if (!curve) continue;
+    let any = false;
+    for (const part of curve.parts) any = addPart(path, part, B, c.ya, c.ya + WINDOW) || any;
+    const at = any && pointAlong(curve, w, h, 0.5, c.ya, c.ya + WINDOW);
+    if (at) out.push({at, card: c, text: `${ERR_SHORT[c.category] || c.category} · ${c.side} ${c.curve}`});
+  }
+  if (!out.length) return out;
+  p.ringHalf = (inner + 11) / 2;                             // a click this close to an error's curve is inside its ring
+  const dpr = window.devicePixelRatio || 1, off = p.off3 || (p.off3 = document.createElement("canvas"));
+  if (off.width !== p.canvas.width || off.height !== p.canvas.height) { off.width = p.canvas.width; off.height = p.canvas.height; }
+  const o = off.getContext("2d");
+  o.setTransform(1, 0, 0, 1, 0, 0); o.globalCompositeOperation = "source-over"; o.clearRect(0, 0, off.width, off.height);
+  o.setTransform(dpr, 0, 0, dpr, 0, 0); o.lineJoin = "round"; o.lineCap = "round";
+  o.strokeStyle = "rgba(120,90,0,0.9)"; o.lineWidth = inner + 11; o.stroke(path);      // a thin dark rim, then the yellow
+  o.strokeStyle = HILITE; o.lineWidth = inner + 8; o.stroke(path);
+  o.globalCompositeOperation = "destination-out"; o.lineWidth = inner; o.stroke(path);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.drawImage(off, 0, 0); ctx.restore();
+  return out;
+}
+function pointAlong(curve, w, h, frac, y0 = -Infinity, y1 = Infinity) {
+  // a point of the curve inside the pane (and rows y0..y1): frac 0 is the highest, 0.5 the middle one by height
+  const v = S.view, B = viewBounds(w, h), pts = [];
+  for (const part of curve.parts) for (const [i0, i1, bx0, bx1, by0, by1] of part.boxes) {
+    if (bx1 < B.xa || bx0 > B.xb || by1 < Math.max(B.ya, y0) || by0 > Math.min(B.yb, y1)) continue;
+    for (let i = i0; ; i = Math.min(i + B.step, i1)) {
+      const X = (part.xs[i] - v.x0) / v.s, Y = (part.ys[i] - v.y0) / v.s;
+      if (part.ys[i] >= y0 && part.ys[i] <= y1 && X >= 0 && X <= w && Y >= 0 && Y <= h) pts.push([X, Y]);
+      if (i >= i1) break;
+    }
+  }
+  if (!pts.length) return null;
+  pts.sort((a, b) => a[1] - b[1]);
+  return pts[Math.floor(frac * (pts.length - 1))];
+}
+function labelCurves(ctx, w, h, curves, side, tags) {
+  curves.forEach((c, i) => { const at = pointAlong(c, w, h, 0); if (at) placeLabel(ctx, tags, w, h, at, `${side} ${i}`, {swatch: c.colour}); });
+}
+function placeLabel(ctx, tags, w, h, [X, Y], text, {swatch = null, bg = "rgba(255,255,255,0.92)"} = {}) {
+  // a small name tag beside the point: dark text on a light tag, with the curve's colour as a swatch. A tag that
+  // would cover another moves down or up a little, or is left out. Returns the tag's box, or null.
+  ctx.save(); ctx.font = "bold 11px sans-serif"; let placed = null;
+  const tw = ctx.measureText(text).width + (swatch ? 15 : 8), th = 15;
+  for (const dy of [0, 16, -16, 32, -32, 48, 64, 80]) {
+    const x = Math.min(Math.max(X + 9, 2), w - tw - 2), y = Math.min(Math.max(Y - th / 2 + dy, 2), h - th - 2);
+    if (tags.some(r => x < r[2] && r[0] < x + tw && y < r[3] && r[1] < y + th)) continue;
+    tags.push([x, y, x + tw, y + th]);
+    ctx.fillStyle = bg; ctx.strokeStyle = "rgba(0,0,0,0.55)"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.roundRect(x, y, tw, th, 3); ctx.fill(); ctx.stroke();
+    if (swatch) { ctx.fillStyle = swatch; ctx.fillRect(x + 3, y + 3, 7, th - 6); }
+    ctx.fillStyle = "#191919"; ctx.fillText(text, x + (swatch ? 13 : 4), y + 11.5);
+    placed = [x, y, x + tw, y + th];
+    break;
+  }
+  ctx.restore();
+  return placed;
+}
+function drawSelection(ctx) {
+  const c = S.sel;
+  if (!c || c.id !== S.well) return;
+  const [a, b] = toScreen(c.x0, c.y0), [d, e] = toScreen(c.x1, c.y1);
+  ctx.save(); ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--accent"); ctx.lineWidth = 2;
+  ctx.setLineDash([]); ctx.strokeRect(a - 6, b - 6, d - a + 12, e - b + 12); ctx.restore();
+}
+function drawPoints(ctx) {
+  ctx.save();
+  for (const n of S.notes) {
+    if (n.set !== S.set || n.well !== S.well || !n.key.startsWith("pt:")) continue;
+    const [X, Y] = toScreen(+n.x, +n.y0);
+    ctx.fillStyle = n.author === S.me ? "#ff3df5" : "#ffb020"; ctx.strokeStyle = "#000"; ctx.lineWidth = 1.5; ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(X, Y, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  }
+  if (S.ptDraft) {
+    const [X, Y] = toScreen(S.ptDraft.x, S.ptDraft.y);
+    ctx.lineWidth = 2; ctx.setLineDash([]);
+    ctx.strokeStyle = "#000"; ctx.beginPath(); ctx.arc(X, Y, 8, 0, 2 * Math.PI); ctx.stroke();
+    ctx.strokeStyle = "#ff3df5"; ctx.beginPath(); ctx.arc(X, Y, 6, 0, 2 * Math.PI); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+const moveHelp = () => "drag to pan, wheel to zoom, " + (S.set === "b12" ? "click an error for its card, " : "") +
+  "Alt+click to add a note, hold Space to see the vs version (B), hold H to see the image alone";
+const pointHelp = () => S.set === "b12" ? "point at a curve to name it; click an error (its ring, its name, or a pred line near it) for its card" : "point at a curve to name it";
+function readout(p, e) {
+  // two fixed lines, so the panes never move: what is under the pointer, then where it is and how to move around
+  if (!S.info) return;
+  const r = p.view.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top,
+        x = S.view.x0 + mx * S.view.s, y = S.view.y0 + my * S.view.s;
+  const top = el("div"), bottom = el("div"), hit = nearestCurve(p, mx, my);
+  if (hit) {                                                  // name the curve under the pointer and its error
+    const cat = S.set === "b12" ? (hit.side === "gt" ? CATS.g : CATS.p).get(`${hit.curve}:${Math.floor(hit.y / WINDOW) * WINDOW}`) : null;
+    const inZone = (S.info.zoneRects || []).some(([a, b, c, d]) => hit.x >= a && hit.x <= c && hit.y >= b && hit.y <= d);
+    const what = S.set !== "b12" ? "not scored (TEST)" : cat ? catLabel(cat) : inZone ? "paired" : "outside the scored zone";
+    // a pred curve is cut into pieces wherever the output has a gap; how much of it the metric drops (markScored)
+    const cv = (hit.side === "gt" ? S.gt : S.pred)[hit.curve], n = cv ? cv.parts.length : 0;
+    const lenOf = list => (list || []).reduce((m, q) => m + q.len, 0), all = cv ? lenOf(cv.parts) : 0;
+    const drop = hit.side === "pred" && cv && cv.dropped && all > 0 && S.info.zoneRects ? lenOf(cv.dropped) / all : null;
+    const bits = [n > 1 ? `${num(n)} pieces` : "", drop != null ? `${Math.round(100 * drop)} % of its length dropped by the metric` : ""].filter(Boolean);
+    const pieces = hit.side === "pred" && bits.length ? ` (${bits.join(", ")})` : "";
+    if (cv) top.append(el("span", {class: "sw", style: `background:${cv.colour};height:9px;width:9px`}), " ");
+    top.append(el("b", {text: `${hit.side} curve ${hit.curve}${pieces}: ${what}`}));
+  } else if (skeletonAt(p, mx, my)) top.append(el("b", {text: "pred skeleton with no pred curve on it: post-processing dropped it, so it is not scored"}));
+  const card = cardAt(p, mx, my);
+  if (card) top.append(top.childNodes.length ? " · " : "", el("b", {text: `click: ${catLabel(card.category)} card (${card.side} curve ${card.curve})`}));
+  if (!top.childNodes.length) top.append(pointHelp());
+  p.canvas.style.cursor = card ? "pointer" : "";
+  bottom.append(`zoom 1:${S.view.s < 1 ? (1 / S.view.s).toFixed(1) + "×" : S.view.s.toFixed(1)} · row ${num(y)} · column ${num(x)} · well ${S.well} (${modeName(S.info.mode)}, ${num(S.info.W)} × ${num(S.info.H)} px)`);
+  if (S.ver && !S.hasPred) bottom.append(" · ", el("span", {class: "warn", text: `${S.ver}: no curves for this well yet`}));
+  bottom.append(" · " + moveHelp());
+  $("#readout").replaceChildren(top, bottom);
+}
+
+async function clickPane(p, e) {
+  // on an error (Alt held or not): its card, with the cursor in its note box; Alt+click anywhere else: a note at that point
+  const r = p.view.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+  const x = S.view.x0 + mx * S.view.s, y = S.view.y0 + my * S.view.s;
+  const card = cardAt(p, mx, my);
+  if (card) {
+    await selectCard(card, false);
+    const ta = document.querySelector(".card.sel textarea");
+    if (ta) ta.focus({preventScroll: true});
+  } else if (e.altKey) startPointNote(x, y);
+}
+function cardAt(p, mx, my) {
+  // the error card for a point in a pane, the first that applies:
+  // 1. an error's name tag; 2. a curve within 10 px (drawn in this pane or not) with an error in this window;
+  // 3. inside an error's yellow ring (within 12 px of its stretch of curve in panes without rings);
+  // 4. on a pred curve or the pred skeleton, with no error of its own here: the error nearest it in this window,
+  //    within 60 px (a pred that strays off the gt costs the score of the gt error beside it);
+  // 5. inside an error's box. Cards hidden on the right (types switched off, notes filter) are skipped.
+  if (S.set !== "b12" || !S.cards.length) return null;
+  const tag = (p.errTags || []).find(([t]) => mx >= t[0] && mx <= t[2] && my >= t[1] && my <= t[3]);
+  if (tag) return tag[1];
+  const shown = S.cards.filter(c => c.id === S.well && cardShown(c));
+  const hit = nearestCurve(p, mx, my, true, 10), ya = Math.floor((hit ? hit.y : S.view.y0 + my * S.view.s) / WINDOW) * WINDOW;
+  if (hit) {
+    const own = shown.find(c => c.side === hit.side && c.curve === hit.curve && c.ya === ya);
+    if (own) return own;
+  }
+  const nearest = list => {
+    let best = null, bestD = 60;
+    for (const c of list) {
+      const curve = (c.side === "gt" ? S.gt : S.pred)[c.curve], d = curve ? distToCurve(curve, mx, my, c.ya, c.ya + WINDOW, bestD) : Infinity;
+      if (d < bestD) { bestD = d; best = c; }
+    }
+    return [best, bestD];
+  };
+  const [ring, ringD] = nearest(shown);
+  if (ring && ringD <= Math.max(p.ringHalf || 0, 12)) return ring;
+  if ((hit && hit.side === "pred") || skeletonAt(p, mx, my)) {
+    const [near] = nearest(shown.filter(c => c.ya === ya));
+    if (near) return near;
+  }
+  const x = S.view.x0 + mx * S.view.s, y = S.view.y0 + my * S.view.s, m = 12 * S.view.s;
+  let best = null, area = Infinity;
+  for (const c of shown) {
+    if (x < c.x0 - m || x > c.x1 + m || y < c.y0 - m || y > c.y1 + m) continue;
+    const a = (c.x1 - c.x0 + 1) * (c.y1 - c.y0 + 1);
+    if (a < area) { area = a; best = c; }
+  }
+  return best;
+}
+function distToCurve(curve, mx, my, y0, y1, limit) {
+  // screen distance from (mx, my) to the curve's points in rows y0..y1; Infinity if none is within `limit` px
+  let best = limit;
+  for (const part of curve.parts) for (const [i0, i1, bx0, bx1, by0, by1] of part.boxes) {
+    if (by1 < y0 || by0 > y1) continue;
+    const [a, b] = toScreen(bx0, by0), [c, d] = toScreen(bx1, by1);
+    if (mx < a - best || mx > c + best || my < b - best || my > d + best) continue;
+    for (let i = i0; i <= i1; i++) {
+      if (part.ys[i] < y0 || part.ys[i] > y1) continue;
+      const dd = Math.hypot(mx - (part.xs[i] - S.view.x0) / S.view.s, my - (part.ys[i] - S.view.y0) / S.view.s);
+      if (dd < best) best = dd;
+    }
+  }
+  return best < limit ? best : Infinity;
+}
+function skeletonAt(p, mx, my) {
+  // whether this pane shows the pred skeleton (as its image or its overlay) within 3 px of the point
+  if (p.offLayer !== "skeleton" || !p.off) return false;
+  const dpr = window.devicePixelRatio || 1, k = Math.round(3 * dpr);
+  const d = p.off.getContext("2d").getImageData(Math.round(mx * dpr) - k, Math.round(my * dpr) - k, 2 * k + 1, 2 * k + 1).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 0) return true;
+  return false;
+}
+function nearestCurve(p, mx, my, all = false, radius = 8) {
+  let best = null, bestD = radius;
+  const test = (curves, side) => curves.forEach((c, ci) => c.parts.forEach(part => {
+    for (const [i0, i1, bx0, bx1, by0, by1] of part.boxes) {
+      const [a, b] = toScreen(bx0, by0), [cc, d] = toScreen(bx1, by1);
+      if (mx < a - bestD || mx > cc + bestD || my < b - bestD || my > d + bestD) continue;
+      for (let i = i0; i < i1; i++) {
+        const [x1, y1] = toScreen(part.xs[i], part.ys[i]), [x2, y2] = toScreen(part.xs[i + 1], part.ys[i + 1]);
+        const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+        const t = L ? Math.max(0, Math.min(1, ((mx - x1) * dx + (my - y1) * dy) / L)) : 0;
+        const dd = Math.hypot(mx - x1 - t * dx, my - y1 - t * dy);
+        if (dd < bestD) { bestD = dd; best = {side, curve: ci, y: part.ys[i] + t * (part.ys[i + 1] - part.ys[i]),
+                                                  x: part.xs[i] + t * (part.xs[i + 1] - part.xs[i])}; }
+      }
+    }
+  }));
+  if (all || showsPred(p)) test(S.pred, "pred");
+  if (S.set === "b12" && (all || showsGt(p) || p.image === "gt")) test(S.gt, "gt");
+  return best;
+}
+
+// ------------------------------------------------------------------ minimap
+function drawMinimap() {
+  const c = $("#mm"), wrap = $("#mmwrap"), dpr = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const ctx = c.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#0b0d10"; ctx.fillRect(0, 0, w, h);
+  if (!S.info) return;
+  const H = S.info.H, k = (h - 8) / H, top = 4, imgW = Math.min(90, w - 70);
+  if (S.overview && S.overview.complete) ctx.drawImage(S.overview, 8, top, imgW, H * k);
+  const sx = 8 + imgW + 6;
+  if (S.set === "b12") {
+    for (const wd of S.windows) {
+      ctx.fillStyle = scoreColour(wd.S);
+      ctx.fillRect(sx, top + wd.ya * k, 12, Math.max(1, WINDOW * k - 0.5));
+    }
+    for (const cd of S.cards) {
+      if (S.catOff.has(cd.category)) continue;
+      ctx.fillStyle = HILITE;
+      ctx.fillRect(sx + 16 + (cd.side === "pred" ? 12 : 0), top + (cd.y0 + cd.y1) / 2 * k - 1, 10, 2);
+    }
+    ctx.fillStyle = "#8a93a3"; ctx.font = "10px sans-serif";
+    ctx.fillText("S", sx + 2, h - 2); ctx.fillText("gt", sx + 16, h - 2); ctx.fillText("pred", sx + 28, h - 2);
+  } else {
+    ctx.fillStyle = "#ffb020"; ctx.font = "11px sans-serif";
+    ctx.save(); ctx.translate(sx + 10, top + 8); ctx.rotate(Math.PI / 2); ctx.fillText("not scored (no gt)", 0, 0); ctx.restore();
+  }
+  const {w: pw, h: ph} = paneSize(mainPane()), v = S.view;
+  ctx.strokeStyle = getComputedStyle(document.body).getPropertyValue("--accent"); ctx.lineWidth = 1.5;
+  ctx.strokeRect(6, top + v.y0 * k, imgW + 4, Math.max(3, ph * v.s * k));
+}
+function hookMinimap() {
+  const c = $("#mm");
+  const jump = e => {
+    if (!S.info) return;
+    const r = c.getBoundingClientRect(), k = (r.height - 8) / S.info.H, {h} = paneSize(mainPane());
+    S.view.y0 = (e.clientY - r.top - 4) / k - h * S.view.s / 2;
+    clampView(); requestDraw();
+  };
+  let down = false;
+  c.addEventListener("mousedown", e => { down = true; jump(e); });
+  window.addEventListener("mousemove", e => { if (down) jump(e); });
+  window.addEventListener("mouseup", () => { down = false; });
+}
+
+// ------------------------------------------------------------------ wells list
+function wellsOfSet() { return S.meta.sets[S.set]; }
+function renderWells() {
+  const box = $("#wells"); box.replaceChildren();
+  const f = $("#wfilter").value.trim().toLowerCase(), sort = $("#wsort").value;
+  let list = wellsOfSet().filter(w => !f || w.id.includes(f) || w.mode.toLowerCase() === f);
+  const sc = w => S.perWell[w.id] != null ? S.perWell[w.id] : Infinity;
+  const dl = w => (S.perWell[w.id] != null && S.perWellCmp[w.id] != null) ? S.perWell[w.id] - S.perWellCmp[w.id] : Infinity;
+  if (sort === "score") list.sort((a, b) => sc(a) - sc(b));
+  else if (sort === "delta") list.sort((a, b) => dl(a) - dl(b));
+  else if (sort === "mode") list.sort((a, b) => a.mode.localeCompare(b.mode) || a.id.localeCompare(b.id));
+  else list.sort((a, b) => a.id.localeCompare(b.id));
+  const cv = currentVersion(), verWells = cv && cv.well_ids ? new Set(cv.well_ids[S.set] || []) : null;
+  for (const w of list) {
+    let right;
+    if (S.set === "test") right = el("span", {class: "na", text: verWells && !verWells.has(w.id) ? "no curves yet" : "not scored"});
+    else if (S.perWell[w.id] == null) right = el("span", {class: "na", text: verWells && !verWells.has(w.id) ? "no curves yet" : "—"});
+    else {
+      right = el("span", {class: "score", text: fmt(S.perWell[w.id])});
+      if (S.perWellCmp[w.id] != null) {
+        const d = S.perWell[w.id] - S.perWellCmp[w.id];
+        right.append(" ", el("span", {class: d > 0.0005 ? "up" : d < -0.0005 ? "down" : "", text: sgn(d, 2)}));
+      }
+    }
+    const row = el("div", {class: "well" + (w.id === S.well ? " on" : ""), onclick: () => loadWell(w.id)},
+      el("span", {text: w.id}), el("span", {class: "mode", text: modeName(w.mode)}), right);
+    box.append(row);
+  }
+}
+function modeName(m) { return {"1": "bilevel", P: "palette", RGB: "RGB", RGBA: "RGBA", L: "grey"}[m] || m; }
+
+// ------------------------------------------------------------------ versions and scores
+function currentVersion() { return S.meta.versions.find(v => v.name === S.ver); }
+function renderVersionSelects() {
+  const sv = $("#ver"), sc = $("#cmp");
+  sv.replaceChildren(); sc.replaceChildren(el("option", {value: "", text: "— (no comparison)"}));
+  for (const v of S.meta.versions) {
+    const n = v.wells[S.set], sco = v.scores && v.scores.overall != null ? ` · ${v.scores.overall.toFixed(3)}` : "";
+    const label = S.set === "b12" ? `${v.name}${sco} (${n} wells)` : `${v.name} (${n} test wells)`;
+    sv.append(el("option", {value: v.name, text: label, title: v.about || ""}));
+    if (S.set === "b12") sc.append(el("option", {value: v.name, text: `${v.name}${sco}`, title: v.about || ""}));
+  }
+  sc.disabled = S.set !== "b12";
+  sv.value = S.ver; sc.value = S.cmp;
+}
+async function loadScores() {
+  S.perWell = {}; S.perWellCmp = {}; S.compare = null; S.scores = null;
+  if (!S.ver) return;
+  const r = await api(`/api/scores?version=${encodeURIComponent(S.ver)}`);
+  S.scores = r.scores;
+  for (const x of r.per_well) S.perWell[x.id] = x.score;
+  if (S.cmp && S.cmp !== S.ver && S.set === "b12") {
+    try {
+      S.compare = await api(`/api/compare?a=${encodeURIComponent(S.ver)}&b=${encodeURIComponent(S.cmp)}`);
+      for (const x of S.compare.per_well) S.perWellCmp[x.id] = x.b;
+    } catch (e) { S.compare = null; }
+  }
+}
+function renderScoreline() {
+  const sl = $("#scoreline"); sl.replaceChildren();
+  const cur = currentVersion(), ab = $("#verabout");      // where the version comes from (version.json, "about")
+  ab.textContent = cur && cur.about ? cur.about : ""; ab.title = ab.textContent;
+  if (S.set === "test") { sl.append(el("span", {class: "notscored", text: S.meta.test_score_text})); return; }
+  const s = S.scores;
+  if (!s || s.overall == null) { sl.append(el("span", {class: "notscored", text: "not scored yet"})); return; }
+  sl.append(el("b", {text: s.overall.toFixed(4)}));
+  if (S.compare && S.compare.per_well.length) {
+    const ids = new Set(S.compare.per_well.map(x => x.id));
+    const mean = xs => xs.reduce((a, b) => a + b, 0) / xs.length;
+    const d = mean(S.compare.per_well.map(x => x.delta));
+    sl.append(" ", el("span", {class: d >= 0 ? "up" : "down", text: `${sgn(d)} vs ${S.cmp} on ${ids.size} shared wells`}));
+  }
+  const parts = [];
+  for (const [t, label] of [["rgb", "RGB"], ["bilevel", "bilevel"], ["palette", "palette"]])
+    if (s.by_type[t] != null) parts.push(`${label} ${s.by_type[t].toFixed(3)} (${s.n_by_type[t]})`);
+  sl.append(` on ${s.n} wells · ${parts.join(" · ")}`);
+  if (s.test_mix != null) sl.append(` · test mix ≈ ${s.test_mix.toFixed(3)}`);
+  sl.append(` · per window: ${s.pairs.toFixed(2)} paired, ${s.missed.toFixed(2)} missed, ${s.spurious.toFixed(2)} spurious`);
+  if (S.well && S.perWell[S.well] != null) sl.append(" · ", el("b", {text: `this well ${S.perWell[S.well].toFixed(3)}`}));
+}
+
+// ------------------------------------------------------------------ loading a well
+async function loadWell(id, keepView) {
+  S.well = id; S.sel = null; S.ptDraft = null;
+  const info = await api(`/api/well?set=${S.set}&id=${id}`);
+  if (S.well !== id) return;
+  info.zoneRects = info.zone ? JSON.parse(info.zone) : null;
+  S.info = info;
+  $("#readout").replaceChildren(el("div", {text: pointHelp()}),
+    el("div", {text: `well ${id} (${modeName(info.mode)}, ${num(info.W)} × ${num(info.H)} px) · ${moveHelp()}`}));
+  S.gt = info.gt ? prepCurves(JSON.parse(info.gt)) : [];
+  assignColours(S.gt);
+  S.overview = new Image(); S.overview.onload = requestDraw; S.overview.src = `/overview/${S.set}/${id}.png`;
+  await loadWellVersionData();
+  if (!keepView) {
+    fitWidth();
+    S.view.y0 = info.zoneRects ? Math.min(...info.zoneRects.map(r => r[1])) - 50 : 0;   // top of the scored zone
+  }
+  clampView(); renderWells(); renderScoreline(); renderRight(); requestDraw();
+}
+async function loadWellVersionData() {
+  if (S.flipped) flipAB();                                    // back to A before loading another well or version
+  S.pred = []; S.cards = []; S.windows = []; S.hasPred = false; CATS = {g: new Map(), p: new Map()};
+  if (!S.ver || !S.well) return;
+  try { S.pred = prepCurves((await api(`/api/curves?version=${encodeURIComponent(S.ver)}&id=${S.well}`)).curves); S.hasPred = true; }
+  catch (e) { S.pred = []; }
+  assignColours(S.pred, S.gt);
+  markScored(S.pred, S.info && S.info.zoneRects);
+  if (S.set === "b12") {
+    try {
+      const r = await api(`/api/errors?version=${encodeURIComponent(S.ver)}&id=${S.well}`);
+      S.cards = r.cards; S.windows = r.windows;
+    } catch (e) { S.cards = []; S.windows = []; }
+  }
+  CATS = catMaps();
+  await loadAltVersionData();
+}
+// ------------------------------------------------------------------ A/B flip: hold Space to see the vs version
+// S.alt holds the vs version's data for this well; flipAB() swaps it with what is shown (version name, curves,
+// error cards, windows, categories), so every layer, overlay and ring draws version B until Space is released.
+async function loadAltVersionData() {
+  S.alt = null;
+  if (!S.cmp || S.cmp === S.ver || !S.well) return;
+  const cmp = S.cmp, well = S.well, alt = {ver: cmp, pred: [], cards: [], windows: [], hasPred: false};
+  try { alt.pred = prepCurves((await api(`/api/curves?version=${encodeURIComponent(cmp)}&id=${well}`)).curves); alt.hasPred = true; }
+  catch (e) { alt.pred = []; }
+  assignColours(alt.pred, S.gt);
+  markScored(alt.pred, S.info && S.info.zoneRects);
+  if (S.set === "b12") {
+    try { const r = await api(`/api/errors?version=${encodeURIComponent(cmp)}&id=${well}`); alt.cards = r.cards; alt.windows = r.windows; }
+    catch (e) { /* no errors for B: rings and window scores stay empty */ }
+  }
+  const keep = [S.cards, S.windows, CATS];
+  S.cards = alt.cards; S.windows = alt.windows; alt.cats = catMaps();
+  [S.cards, S.windows, CATS] = keep;
+  if (S.cmp === cmp && S.well === well) S.alt = alt;           // still the same choice once loaded
+}
+function flipAB() {
+  const a = S.alt;
+  S.alt = {ver: S.ver, pred: S.pred, cards: S.cards, windows: S.windows, hasPred: S.hasPred, cats: CATS};
+  S.ver = a.ver; S.pred = a.pred; S.cards = a.cards; S.windows = a.windows; S.hasPred = a.hasPred; CATS = a.cats;
+  S.flipped = !S.flipped;                                      // a selected card keeps its place: same scan position
+  requestDraw();
+}
+
+// ------------------------------------------------------------------ right panel: cards and notes
+function noteKey(n) { return `${n.set}|${n.well}|${n.version}|${n.key}`; }
+function cardNoteKey(c) { return `${c.side}:${c.curve}:${Math.round(c.ya)}`; }
+function notesFor(set, well, version, key) {
+  return S.notes.filter(n => n.set === set && n.well === well && n.key === key && (version == null || n.version === version));
+}
+function renderRight() {
+  const head = $("#rhead"), box = $("#cards");
+  head.replaceChildren(); box.replaceChildren();
+  renderWellNote();
+  if (S.set === "test") { renderTestRight(head, box); renderCommitBar(); return; }
+  const scopeSel = el("select", {}, el("option", {value: "well", text: "this well"}), el("option", {value: "all", text: "all wells (top 3,000)"}));
+  scopeSel.value = S.scope;
+  scopeSel.addEventListener("change", async () => { S.scope = scopeSel.value; await ensureAllCards(); renderRight(); });
+  const sortSel = el("select", {}, el("option", {value: "cost", text: "biggest cost first"}), el("option", {value: "rows", text: "by depth"}));
+  sortSel.value = S.sort;
+  sortSel.addEventListener("change", () => { S.sort = sortSel.value; renderRight(); });
+  head.append(el("div", {class: "row"}, el("b", {text: "Errors"}), scopeSel, sortSel));
+  const cards = S.scope === "all" ? (S.allCards || []) : S.cards;
+  const counts = {}; for (const c of cards) counts[c.category] = (counts[c.category] || 0) + 1;
+  const chips = el("div", {class: "chips"});
+  for (const [k, label] of S.meta.categories) {
+    const chip = el("span", {class: "chip" + (S.catOff.has(k) ? " off" : ""), title: `${label}: ${CAT_HELP[k]}. Click to hide or show.`,
+      onclick: () => { S.catOff.has(k) ? S.catOff.delete(k) : S.catOff.add(k); renderRight(); requestDraw(); }},
+      `${label} ${counts[k] || 0}`);
+    chips.append(chip);
+  }
+  head.append(chips);
+  const legend = el("div", {class: "hint"});
+  legend.append("Error types (click to hide or show, hover for what each means). Cost: how much this well's score would rise " +
+    "if the error were fixed. Click a card to go to it; j / k step through the list.");
+  head.append(legend);
+  // show all cards, only those with a note (yours or a teammate's), or only those without one
+  const typed = cards.filter(c => !S.catOff.has(c.category)), withNotes = typed.filter(cardHasNote).length;
+  const nf = el("div", {id: "notefilter"}, "Notes:");
+  for (const [k, label, n, title] of [["all", "all", typed.length, "every card"],
+      ["with", "with notes", withNotes, "only cards that have a note, yours or a teammate's"],
+      ["without", "without notes", typed.length - withNotes, "only cards nobody has written a note on yet"]])
+    nf.append(el("button", {class: S.noteFilter === k ? "on" : "", text: `${label} ${n}`, title, onclick: () => { S.noteFilter = k; renderRight(); }}));
+  head.append(nf);
+  const list = cardList();
+  if (!S.ver) box.append(el("div", {class: "hint", text: "Pick a version."}));
+  else if (!list.length) box.append(el("div", {class: "hint", text: !S.hasPred && S.scope !== "all" ? "This version has not predicted this well."
+    : S.noteFilter === "with" ? "No card here has a note yet." : S.noteFilter === "without" ? "Every card here has a note." : "No errors of the selected types."}));
+  list.slice(0, 400).forEach((c, i) => box.append(cardEl(c, i + 1)));
+  if (list.length > 400) box.append(el("div", {class: "hint", text: `${list.length - 400} more not shown: hide some types or pick one well.`}));
+  if (S.compare && S.compare.fixed.length) {
+    const fixed = S.compare.fixed.filter(c => S.scope === "all" || c.id === S.well);
+    if (fixed.length) {
+      box.append(el("div", {class: "section", text: `Fixed vs ${S.cmp} (${fixed.length}): errors ${S.cmp} has and ${S.ver} doesn't`}));
+      fixed.slice(0, 100).forEach(c => box.append(cardEl(c, null, true)));
+    }
+  }
+  renderPointNotes(box);
+  renderCommitBar();
+}
+function cardHasNote(c) {          // a note on the card, yours or a teammate's, as the card shows them
+  return notesFor("b12", c.id, c.side === "gt" ? null : S.ver, cardNoteKey(c)).some(n => (n.note || "").trim());
+}
+function cardShown(c) {            // error type switched on in the chips, and the notes filter
+  if (S.catOff.has(c.category)) return false;
+  return S.noteFilter === "all" || (S.noteFilter === "with") === cardHasNote(c);
+}
+function cardList() {              // the error list as shown on the right, in its order
+  const list = (S.scope === "all" ? (S.allCards || []) : S.cards).filter(cardShown);
+  return S.sort === "rows" ? list.sort((a, b) => a.id.localeCompare(b.id) || a.y0 - b.y0) : list.sort((a, b) => b.cost - a.cost);
+}
+function cardEl(c, rank, isFixed) {
+  const h = el("h4", {}, el("span", {text: catLabel(c.category)}));
+  const right = el("span");
+  if (isFixed) right.append(el("span", {class: "badge fixed", text: "fixed"}));
+  else if (S.compare && S.compare.cards[c.card]) right.append(el("span", {class: `badge ${S.compare.cards[c.card]}`, text: S.compare.cards[c.card]}));
+  if (rank) right.append(` #${rank}`);
+  h.append(right);
+  const meta = el("div", {class: "meta"});
+  meta.textContent = `${c.id} · ${c.side === "gt" ? "gt" : "pred"} curve ${c.curve} · rows ${num(c.y0)}–${num(c.y1)} · cost ${sgn(c.cost)}` +
+    (c.category === "weak" ? ` · F ${c.F.toFixed(2)}` : "") + ` · ${num(c.length)} px in window`;
+  const div = el("div", {class: "card" + (S.sel && S.sel.card === c.card ? " sel" : "")}, h, meta);
+  div.addEventListener("click", e => { if (!e.target.closest(".notebox")) selectCard(c, true); });
+  if (!isFixed) {
+    const key = cardNoteKey(c);
+    const mine = notesFor("b12", c.id, S.ver, key).find(n => n.author === S.me);
+    const ta = el("textarea", {placeholder: "note… " + NOTE_HINT});
+    ta.value = mine ? mine.note : "";
+    div.append(noteBox(ta, () => saveNote({set: "b12", well: c.id, version: S.ver, key, y0: Math.round(c.y0),
+      y1: Math.round(c.y1), x: Math.round(c.x0), type: c.category, note: ta.value})));
+    // a gt curve is the same curve in every version; a pred curve's number only means something in its own
+    const others = notesFor("b12", c.id, c.side === "gt" ? null : S.ver, key).filter(n => !(n.author === S.me && n.version === S.ver));
+    if (others.length) {
+      const o = el("div", {class: "others"});
+      for (const n of others) o.append(el("div", {}, el("span", {class: "who", text: `${n.author}`}), ` (${n.version}, ${n.updated}): `, n.note));
+      div.append(o);
+    }
+  }
+  return div;
+}
+const WELL_KEY = "well";           // the key of a note on a whole well (one per person and version)
+function renderWellNote() {
+  // the overall note on the well shown: pinned above the error cards, so it stays put while they scroll. Saved as you
+  // type like a card's note, with the same suggestions (↑/↓, Enter); teammates' notes on this well, any version, below
+  const box = $("#wellnote"), set = S.set, well = S.well, ver = S.ver || "", id = `${set}|${well}|${ver}`;
+  const prev = box.dataset.for === id ? box.querySelector("textarea") : null;   // rebuilt while typing: keep the text
+  const focused = prev && document.activeElement === prev, typed = prev ? prev.value : null;
+  box.replaceChildren(); box.dataset.for = id;
+  if (!well) return;
+  const h = el("h4", {}, el("span", {text: "Overall notes"}), el("span", {class: "meta", text: `${S.well}${ver ? " · " + ver : ""}`}));
+  const card = el("div", {class: "card wellcard", title: "your note on this whole well and version: the scan, the model, post-processing"}, h);
+  const mine = notesFor(set, well, ver, WELL_KEY).find(n => n.author === S.me);
+  const ta = el("textarea", {placeholder: "overall note on this well… " + NOTE_HINT});
+  ta.value = typed != null ? typed : mine ? mine.note : "";
+  card.append(noteBox(ta, () => saveNote({set, well, version: ver, key: WELL_KEY, y0: 0, y1: 0, x: "", type: "note", note: ta.value})));
+  const others = notesFor(set, well, null, WELL_KEY).filter(n => !(n.author === S.me && n.version === ver));
+  if (others.length) {
+    const o = el("div", {class: "others"});
+    for (const n of others) o.append(el("div", {}, el("span", {class: "who", text: n.author}), ` (${n.version || "no version"}, ${n.updated}): `, n.note));
+    card.append(o);
+  }
+  box.append(card);
+  if (focused) ta.focus({preventScroll: true});
+}
+async function selectCard(c, fly) {
+  S.sel = c;
+  if (c.id !== S.well) await loadWell(c.id, true);
+  if (fly) flyTo(c.x0, c.y0, c.x1, c.y1);
+  document.querySelectorAll(".card").forEach(e => e.classList.remove("sel"));
+  renderRight();
+  const sel = document.querySelector(".card.sel"); if (sel) sel.scrollIntoView({block: "nearest"});
+  requestDraw();
+}
+async function ensureAllCards() {
+  if (S.scope === "all" && S.ver && !S.allCards) S.allCards = (await api(`/api/errors?version=${encodeURIComponent(S.ver)}`)).cards;
+}
+function renderTestRight(head, box) {
+  head.append(el("div", {class: "row"}, el("b", {text: "Notes"})));
+  head.append(el("div", {class: "hint", text: "Test wells have no gt (ground truth): no score and no error list. Alt+click on a pane to add a note at that point, and pick its type yourself."}));
+  if (!S.ver) box.append(el("div", {class: "hint", text: "Pick a version to see its predicted curves."}));
+  renderPointNotes(box, true);
+}
+function renderPointNotes(box, always) {
+  const pts = S.notes.filter(n => n.set === S.set && n.well === S.well && n.key.startsWith("pt:"));
+  if (S.ptDraft) box.append(pointForm());
+  if (!pts.length && !always) return;
+  box.append(el("div", {class: "section", text: `Notes at points in this well (${pts.length})`}));
+  if (!pts.length) box.append(el("div", {class: "hint", text: "None yet."}));
+  for (const n of pts.sort((a, b) => +a.y0 - +b.y0)) {
+    const d = el("div", {class: "pt"});
+    d.append(el("div", {class: "meta"}, el("span", {class: "who", text: n.author}),
+      ` · ${catLabel(n.type)} · row ${num(+n.y0)}, column ${num(+n.x)} · ${n.version || "no version"} · ${n.updated}`));
+    if (n.author === S.me) {
+      const ta = el("textarea", {placeholder: NOTE_HINT}); ta.value = n.note;
+      d.append(noteBox(ta, () => saveNote({...n, note: ta.value})));
+    } else d.append(el("div", {class: "others", text: n.note}));
+    d.addEventListener("click", e => { if (!e.target.closest(".notebox")) flyTo(+n.x - 150, +n.y0 - 150, +n.x + 150, +n.y0 + 150); });
+    box.append(d);
+  }
+}
+function startPointNote(x, y) {
+  S.ptDraft = {x: Math.round(x), y: Math.round(y)};
+  renderRight(); requestDraw();
+  const ta = document.querySelector("#ptdraft textarea"); if (ta) ta.focus();
+}
+function pointForm() {
+  const d = S.ptDraft, f = el("div", {class: "pt", id: "ptdraft"});
+  const type = el("select");
+  for (const t of S.meta.note_types) type.append(el("option", {value: t, text: catLabel(t)}));
+  const key = `pt:${d.y}:${d.x}`, mine = S.notes.find(n => n.author === S.me && n.set === S.set && n.well === S.well && n.key === key);
+  type.value = mine ? mine.type : "note";
+  const ta = el("textarea", {placeholder: "what is wrong here? " + NOTE_HINT});
+  ta.value = mine ? mine.note : "";
+  // saved as you type (an empty note is not kept); Enter or Esc closes the form and the note joins the list below
+  const save = () => saveNote({set: S.set, well: S.well, version: S.ver, key, y0: d.y, y1: d.y, x: d.x, type: type.value, note: ta.value});
+  type.addEventListener("change", () => { if (ta.value.trim()) save(); });
+  f.append(el("div", {class: "meta", text: `New note at row ${num(d.y)}, column ${num(d.x)} · ${S.set === "test" ? "TEST well (no gt)" : "b12"}`}),
+           el("div", {class: "row"}, "Type ", type), noteBox(ta, save, () => { S.ptDraft = null; renderRight(); requestDraw(); }));
+  return f;
+}
+function debounce(fn, ms) {        // fn after ms of quiet; .now() runs it at once instead
+  let t;
+  const d = () => { clearTimeout(t); t = setTimeout(fn, ms); };
+  d.now = () => { clearTimeout(t); fn(); };
+  return d;
+}
+const NOTE_HINT = "(saved as you type · Enter: done · Ctrl/⌘+Enter: new line)";
+function noteSuggestions(text) {
+  // notes already written anywhere (any well, anyone) that contain every word typed so far: those starting with what
+  // is typed first, then the most used
+  const q = text.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const seen = new Map();
+  for (const n of S.notes) {
+    const t = (n.note || "").trim();
+    if (t) { const e = seen.get(t) || {t, n: 0}; e.n++; seen.set(t, e); }
+  }
+  return [...seen.values()].filter(e => { const l = e.t.toLowerCase(); return l !== q && words.every(x => l.includes(x)); })
+    .sort((a, b) => (b.t.toLowerCase().startsWith(q) - a.t.toLowerCase().startsWith(q)) || b.n - a.n || a.t.localeCompare(b.t))
+    .slice(0, 6);
+}
+function noteBox(ta, save, onEnter) {
+  // A note box saves as you type. Enter saves now and leaves the box; Ctrl/⌘+Enter (or Shift+Enter) starts a new line.
+  // Under it, notes already written elsewhere that match what is typed: ↑/↓ to pick one, Enter or a click to use it.
+  const list = el("div", {class: "suggest"}), later = debounce(save, 600);
+  list.hidden = true;
+  let items = [], at = -1;
+  const show = () => {
+    list.replaceChildren(...items.map((e, i) => el("div", {class: i === at ? "on" : "", text: e.t,
+      title: `used ${e.n} time${e.n > 1 ? "s" : ""}`, onmousedown: ev => { ev.preventDefault(); use(i); }})));
+    list.hidden = !items.length;
+  };
+  const use = i => { ta.value = items[i].t; items = []; show(); later.now(); };
+  ta.addEventListener("input", () => { later(); items = noteSuggestions(ta.value); at = -1; show(); });
+  ta.addEventListener("keydown", e => {
+    if (e.isComposing) return;
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && items.length) {
+      at = e.key === "ArrowDown" ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
+      show(); e.preventDefault();
+    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey || e.shiftKey)) {
+      e.preventDefault();
+      const a = ta.selectionStart, b = ta.selectionEnd;
+      ta.value = ta.value.slice(0, a) + "\n" + ta.value.slice(b); ta.selectionStart = ta.selectionEnd = a + 1;
+      items = []; show(); later();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (at >= 0) use(at);
+      else { items = []; show(); later.now(); ta.blur(); if (onEnter) onEnter(); }
+    } else if (e.key === "Escape") {
+      if (items.length) { items = []; show(); } else { later.now(); ta.blur(); if (onEnter) onEnter(); }
+      e.preventDefault();
+    }
+  });
+  ta.addEventListener("blur", () => { items = []; show(); });
+  return el("div", {class: "notebox"}, ta, list);
+}
+async function saveNote(n) {
+  try {
+    const r = await api("/api/notes", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(n)});
+    const k = noteKey({...n, author: S.me});
+    S.notes = S.notes.filter(x => !(x.author === S.me && noteKey(x) === k));
+    if (r.note) S.notes.push(r.note);
+    shareResult = null;               // a new change: the last Share message no longer applies
+    refreshCommitBar();
+    requestDraw();
+  } catch (e) { alert("note not saved: " + e.message); }
+}
+let commitInfo = null;
+async function refreshCommitBar() {
+  try { commitInfo = await api("/api/notes"); S.notes = commitInfo.notes; } catch (e) { return; }
+  renderCommitBar();
+}
+let shareResult = null;              // what the last Share click said, shown under the button
+function renderCommitBar() {
+  const b = $("#commitbar"); b.replaceChildren();
+  if (!commitInfo) return;
+  const n = commitInfo.uncommitted, up = commitInfo.unpushed, total = S.notes.length;
+  b.classList.toggle("dirty", n > 0 || up > 0);
+  const people = new Set(S.notes.map(x => x.author)).size, pl = (k, one, many) => `${k} ${k === 1 ? one : many}`;
+  b.append(`${pl(total, "note", "notes")} from ${pl(people, "person", "people")} · `);
+  if (n || up) {
+    b.append(n ? `${pl(n, "change", "changes")} to your notes (${S.me}) not shared yet. ` : `your notes (${S.me}) are committed but not pushed yet. `);
+    // one click: git commits your notes file (only that file) and pushes it
+    const btn = el("button", {class: "share", text: "Share my notes", title: `git commit ${commitInfo.file || "your notes file"} (that file only), then git push. The push sends your branch, so any other commits you have not pushed go with it.`});
+    btn.addEventListener("click", async () => {
+      btn.disabled = true; btn.textContent = "sharing…";
+      try { shareResult = await api("/api/notes/share", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"}); }
+      catch (e) {                    // 404: the server predates the button (the page is read fresh, the server is not)
+        shareResult = {ok: false, message: e.status === 404 ? "this viewer was started before the Share button existed: restart it " +
+          "(Ctrl+C in its terminal, then python -m viewer) and reload the page" : e.message};
+      }
+      await refreshCommitBar();
+    });
+    b.append(btn);
+  } else b.append(`yours (${S.me}) are all shared. git pull to see teammates' new notes.`);
+  if (shareResult) b.append(el("div", {class: shareResult.ok ? "said" : "said warn", text: shareResult.message}));
+}
+
+// ------------------------------------------------------------------ set, version, jobs
+function applySet() {
+  document.body.className = `set-${S.set}`;
+  document.querySelectorAll(".setswitch button").forEach(b => b.classList.toggle("on", b.dataset.set === S.set));
+  const banner = $("#banner");
+  banner.hidden = S.set !== "test";
+  banner.textContent = S.meta.test_banner;
+  document.title = `${S.set === "test" ? "TEST (not scored)" : "b12 (scored)"} · error viewer`;
+  PANES.forEach(syncControls);                                // gt can't be shown on TEST
+}
+async function switchSet(set, wellId) {
+  S.set = set; S.allCards = null; S.scope = "well";
+  if (set === "test") S.cmp = "";
+  applySet(); renderVersionSelects();
+  await loadScores(); renderScoreline();
+  const ws = wellsOfSet();
+  if (!ws.length) { S.well = null; S.info = null; renderWells(); renderRight(); requestDraw(); return; }
+  await loadWell(wellId && ws.some(w => w.id === wellId) ? wellId : ws[0].id);
+}
+async function switchVersion() {
+  if (S.flipped) flipAB();
+  S.ver = $("#ver").value; S.cmp = $("#cmp").value; S.allCards = null;
+  await loadScores(); await ensureAllCards();
+  await loadWellVersionData();
+  renderWells(); renderScoreline(); renderRight(); requestDraw(); writeUrl();
+}
+async function refreshMeta() {
+  S.meta = await api("/api/meta");
+  renderVersionSelects();
+}
+let jobTimer = 0;
+async function pollJobs() {
+  clearTimeout(jobTimer);
+  let r; try { r = await api("/api/jobs"); } catch (e) { return; }
+  const live = r.jobs.filter(j => j.state === "queued" || j.state === "running");
+  const jl = $("#jobline"); jl.replaceChildren();
+  for (const j of r.jobs.slice(-3)) {
+    const p = j.progress;
+    const txt = j.state === "running" && p ? `${j.name}: ${p.stage} ${p.done}/${p.total}` : `${j.name}: ${j.state}`;
+    jl.append(el("span", {class: j.state === "failed" ? "err" : "", text: txt + "  "}));
+  }
+  if (live.length) jobTimer = setTimeout(pollJobs, 3000);
+  if (S.lastLive && !live.length) { await refreshMeta(); await switchVersion(); }
+  S.lastLive = live.length;
+}
+function hookAddDialog() {
+  const dlg = $("#adddlg"), form = $("#addform");
+  const showKind = () => {
+    const k = form.kind.value;
+    form.querySelectorAll(".grp").forEach(g => { g.hidden = g.dataset.k !== k; });
+  };
+  form.querySelectorAll("input[name=kind]").forEach(r => r.addEventListener("change", showKind));
+  $("#addbtn").addEventListener("click", () => {
+    form.base.replaceChildren(...S.meta.versions.map(v => el("option", {value: v.name, text: v.name})));
+    form.base.value = S.ver; $("#adderr").textContent = ""; showKind(); dlg.showModal();
+  });
+  $("#addgo").addEventListener("click", async e => {
+    e.preventDefault();
+    const k = form.kind.value, body = {kind: k, name: form.name.value.trim(), wells: form.wells.value};
+    if (form.note.value.trim()) body.note = form.note.value.trim();
+    if (k === "postprocess") {
+      body.base = form.base.value; body.set = {};
+      for (const kv of form.set.value.trim().split(/\s+/).filter(Boolean)) { const [a, b] = kv.split("="); body.set[a] = b; }
+    } else if (k === "weights") body.weights = form.weights.value.trim();
+    else { body.curves = form.curves.value.trim(); if (form.probs.value.trim()) body.probs = form.probs.value.trim(); }
+    try {
+      await api("/api/versions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      dlg.close(); S.lastLive = 1; pollJobs();
+    } catch (err) { $("#adderr").textContent = err.message; }
+  });
+}
+
+// ------------------------------------------------------------------ keys
+function hookKeys() {
+  const unpeek = () => { if (S.peek) { S.peek = false; requestDraw(); } };
+  const unflip = () => { if (S.flipped) flipAB(); };
+  window.addEventListener("keyup", e => { if (e.key === " ") { unflip(); unpeek(); } else if (e.key === "h") unpeek(); });
+  window.addEventListener("blur", () => { unflip(); unpeek(); });
+  window.addEventListener("keydown", e => {
+    const a = document.activeElement;   // typing in a box or a list is not a shortcut; sliders and ticks don't count
+    if (a.tagName === "TEXTAREA" || a.tagName === "SELECT" || (a.tagName === "INPUT" && !["range", "checkbox", "radio"].includes(a.type))) return;
+    if (e.key === " ") {             // blur first, or Space would also press the focused button or tick box
+      e.preventDefault(); if (a !== document.body) a.blur();
+      if (S.alt) { if (!S.flipped) flipAB(); }               // a vs version: show it while Space is held
+      else if (!S.peek) { S.peek = true; requestDraw(); }     // none: the image alone
+      return;
+    }
+    if (e.key === "h") { if (!S.peek) { S.peek = true; requestDraw(); } e.preventDefault(); return; }
+    const {w, h} = paneSize(mainPane());
+    if (e.key === "+" || e.key === "=") zoomAt(w / 2, h / 2, 1 / 1.5);
+    else if (e.key === "-") zoomAt(w / 2, h / 2, 1.5);
+    else if (e.key === "f") fitWidth();
+    else if (e.key === "t") switchSet(S.set === "b12" ? "test" : "b12");
+    else if (e.key >= "1" && e.key <= String(OVERS.length)) { const p = PANES[S.focus]; p.over = OVERS[+e.key - 1][0]; syncControls(p); saveLayout(); requestDraw(); }
+    else if (e.key === "j" || e.key === "k") {
+      const list = cardList();
+      if (!list.length) return;
+      let i = S.sel ? list.findIndex(c => c.card === S.sel.card) : -1;
+      i = e.key === "j" ? Math.min(list.length - 1, i + 1) : Math.max(0, i - 1);
+      selectCard(list[i], true);
+    } else return;
+    e.preventDefault();
+  });
+}
+
+// ------------------------------------------------------------------ resizable side panels
+function hookSplitters() {
+  const main = $("main"), saved = savedLayout();
+  const apply = () => { main.style.setProperty("--lw", `${S.lw}px`); main.style.setProperty("--rw", `${S.rw}px`); };
+  S.lw = saved.lw >= 160 ? saved.lw : 250; S.rw = saved.rw >= 220 ? saved.rw : 370;
+  apply();
+  for (const sp of document.querySelectorAll(".split")) {
+    let drag = null;
+    sp.addEventListener("mousedown", e => {
+      drag = {x: e.clientX, lw: S.lw, rw: S.rw}; sp.classList.add("on"); document.body.style.userSelect = "none"; e.preventDefault();
+    });
+    window.addEventListener("mousemove", e => {
+      if (!drag) return;
+      const room = main.getBoundingClientRect().width - 310, dx = e.clientX - drag.x;   // the panes keep at least 300 px
+      if (sp.dataset.side === "left") S.lw = Math.round(Math.max(160, Math.min(drag.lw + dx, room - S.rw)));
+      else S.rw = Math.round(Math.max(220, Math.min(drag.rw - dx, room - S.lw)));
+      apply(); requestDraw();
+    });
+    window.addEventListener("mouseup", () => {
+      if (!drag) return;
+      drag = null; sp.classList.remove("on"); document.body.style.userSelect = ""; saveLayout();
+    });
+    sp.addEventListener("dblclick", () => { if (sp.dataset.side === "left") S.lw = 250; else S.rw = 370; apply(); requestDraw(); saveLayout(); });
+  }
+}
+
+// ------------------------------------------------------------------ start
+async function main() {
+  buildPanes(); setFocus(mainPane().i); hookSplitters(); hookMinimap(); hookKeys(); hookAddDialog();
+  new ResizeObserver(() => requestDraw()).observe($("#panes"));
+  await refreshMeta();
+  const u = readUrl();
+  S.set = u.set === "test" ? "test" : "b12";
+  const scored = S.meta.versions.filter(v => v.scores && v.scores.overall != null);
+  S.ver = (u.v && S.meta.versions.some(v => v.name === u.v)) ? u.v : (scored[0] || S.meta.versions[0] || {name: ""}).name;
+  S.cmp = (u.cmp && S.meta.versions.some(v => v.name === u.cmp)) ? u.cmp : "";
+  await refreshCommitBar();
+  S.me = commitInfo ? commitInfo.me : S.meta.me;
+  document.querySelectorAll(".setswitch button").forEach(b => b.addEventListener("click", () => switchSet(b.dataset.set, null)));
+  $("#ver").addEventListener("change", switchVersion);
+  $("#cmp").addEventListener("change", switchVersion);
+  $("#wfilter").addEventListener("input", renderWells);
+  $("#wsort").addEventListener("change", renderWells);
+  window.addEventListener("resize", requestDraw);
+  await switchSet(S.set, u.well);
+  if (u.s) { S.view = {x0: u.x || 0, y0: u.y || 0, s: u.s}; clampView(); requestDraw(); }
+  pollJobs();
+}
+main().catch(e => { document.body.append(el("pre", {class: "err", text: "viewer failed to start: " + e.message})); console.error(e); });
+</script>
+</body>
+</html>

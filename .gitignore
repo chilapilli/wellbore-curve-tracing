@@ -1,0 +1,37 @@
+# competition data: never commit (CC BY-NC-SA, no redistribution)
+data/
+*.tif
+*.tiff
+*.png
+*.npy
+*.csv.zip
+submission*.csv
+train_curves_*.csv
+train_manifest.csv
+# artefacts
+checkpoints/
+*.pt
+*.pth
+runs/
+outputs/
+# python / env
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+logs/
+
+# figures for the docs (repo is private; shared with the team only)
+!docs/img/*.png
+
+# data/, outputs/, checkpoints/, .venv live outside the repo (kept out of iCloud), linked in:
+# the rules above end in / and do not match links
+/data
+/outputs
+/checkpoints
+/.venv
+
+# secrets: never commit (holds KAGGLE_API_TOKEN)
+.env
+.env.*

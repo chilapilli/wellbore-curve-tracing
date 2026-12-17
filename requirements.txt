@@ -1,0 +1,12 @@
+# Python 3.12. Install: uv venv -p 3.12 .venv && uv pip install -r requirements.txt
+numpy>=1.26,<3
+pandas>=2.2
+scipy>=1.13
+scikit-image>=0.24
+pillow>=10.4
+torch>=2.5
+tqdm>=4.66
+matplotlib>=3.9
+opencv-python==5.1.0.95
+numba>=0.60
+lightgbm>=4.5          # stage 5 (rogii.select)

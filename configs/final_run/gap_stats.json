@@ -1,0 +1,23 @@
+{
+ "batches": [
+  "b01",
+  "b02",
+  "b03"
+ ],
+ "n_curves": 11204,
+ "stats": {
+  "n_gaps": 133676,
+  "labelled_rows": 430509949.2,
+  "gaps_per_row": 0.00031050618051546764,
+  "len_mean": 185.66959663664383,
+  "len_median": 57.0,
+  "len_p95": 393.0,
+  "shift_median": 1.0,
+  "shift_p95": 16.0
+ },
+ "costs": {
+  "g_enter": 8.077306751747079,
+  "g_stay": 0.005400467725714621,
+  "g_leave": 0.0
+ }
+}

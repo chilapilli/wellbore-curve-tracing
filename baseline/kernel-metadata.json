@@ -1,0 +1,24 @@
+{
+  "id": "asimandia/rogii-baseline-unet-2gpu-local",
+  "id_no": 145976466,
+  "title": "ROGII baseline unet 2gpu local",
+  "code_file": "rogii-baseline-unet-2gpu-local.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": false,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "keywords": [
+    "gpu"
+  ],
+  "dataset_sources": [
+    "asimandia/rogii-wellbore-test",
+    "asimandia/rogii-wellbore-train"
+  ],
+  "kernel_sources": [],
+  "competition_sources": [],
+  "model_sources": [],
+  "docker_image": "gcr.io/kaggle-private-byod/python@sha256:fc720c15545eb096a510e1f085b17fc118387a007599424d953a4f327b71cacf",
+  "machine_shape": "NvidiaTeslaT4"
+}
